@@ -52,5 +52,9 @@ if ($Ffmpeg -and (Test-Path $Ffmpeg)) {
     Write-Warning 'No ffmpeg found: thumbnails and export will ask for it in the settings.'
 }
 
+# Licences travel with the build.
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $out 'LICENSE.txt')
+Copy-Item (Join-Path $root 'THIRD-PARTY-NOTICES.md') (Join-Path $out 'THIRD-PARTY-NOTICES.md')
+
 $size = (Get-ChildItem -Recurse -File $out | Measure-Object Length -Sum).Sum / 1MB
 Write-Output ("Published to {0} ({1:N0} MB)" -f $out, $size)
