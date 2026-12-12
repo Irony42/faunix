@@ -77,6 +77,10 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
     private int periodDays;
     private string search = "";
     private bool loading;
+    private bool reloadRequested;
+    private bool suspendSelection;
+    private int thumbnailRun;
+    private int repairRun;
     private bool loadedOnce;
     private VideoItem? previewed;
 
@@ -119,22 +123,43 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
     {
         if (loading)
         {
+            // A load is running: it will start over once done, so this change is not lost.
+            reloadRequested = true;
             return;
         }
 
         loading = true;
         try
         {
-            await LoadCoreAsync();
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            window.ShowToast("Lecture des dossiers impossible : " + e.Message, ToastKind.Error);
-            File.AppendAllText(Path.Combine(AppServices.DataFolder, "errors.log"), $"{DateTime.Now:O} {e}{Environment.NewLine}");
+            do
+            {
+                reloadRequested = false;
+                try
+                {
+                    await LoadCoreAsync();
+                }
+                catch (Exception e) when (e is not OutOfMemoryException)
+                {
+                    window.ShowToast("Lecture des dossiers impossible : " + e.Message, ToastKind.Error);
+                    LogError(e);
+                }
+            }
+            while (reloadRequested);
         }
         finally
         {
             loading = false;
+        }
+    }
+
+    private static void LogError(Exception e)
+    {
+        try
+        {
+            File.AppendAllText(Path.Combine(AppServices.DataFolder, "errors.log"), $"{DateTime.Now:O} {e}{Environment.NewLine}");
+        }
+        catch (IOException)
+        {
         }
     }
 
@@ -198,13 +223,28 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
         var selectedAgain = folders.FirstOrDefault(f => f.Kind == selectedKind && string.Equals(f.Path, selectedPath, StringComparison.OrdinalIgnoreCase))
             ?? all;
         string? previewPath = previewed?.Path;
-        SetItems(videos);
-
-        Folders.SelectedItem = selectedAgain;
-        if (previewPath is not null && items.FirstOrDefault(i => i.Path.Equals(previewPath, StringComparison.OrdinalIgnoreCase)) is { } again)
+        // Rebuilding the grid clears the selection: the preview must not stop and restart for that.
+        suspendSelection = true;
+        try
         {
-            Grid.SelectedItem = again;
+            SetItems(videos);
+            Folders.SelectedItem = selectedAgain;
+            if (previewPath is not null && items.FirstOrDefault(i => i.Path.Equals(previewPath, StringComparison.OrdinalIgnoreCase)) is { } again)
+            {
+                Grid.SelectedItem = again;
+            }
         }
+        finally
+        {
+            suspendSelection = false;
+        }
+
+        if (previewed is not null && !items.Contains(previewed))
+        {
+            Preview(null);
+        }
+
+        UpdateSelectionBar();
 
         loadedOnce = true;
         view.Refresh();
@@ -231,10 +271,24 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
     /// <summary>Thumbnails of the visible filter first, top to bottom (the cache runs four ffmpeg at once).</summary>
     private async Task LoadThumbnailsAsync()
     {
+        // Each filter change starts a new run; older runs stop at their next batch.
+        int run = ++thumbnailRun;
         var order = view.Cast<VideoItem>().Where(v => v.Thumbnail is null).ToList();
-        foreach (var batch in order.Chunk(8))
+        try
         {
-            await Task.WhenAll(batch.Select(v => v.LoadThumbnailAsync()));
+            foreach (var batch in order.Chunk(8))
+            {
+                if (run != thumbnailRun)
+                {
+                    return;
+                }
+
+                await Task.WhenAll(batch.Select(v => v.LoadThumbnailAsync()));
+            }
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            LogError(e);
         }
     }
 
@@ -324,9 +378,22 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
 
     private void OnGridSelection(object sender, SelectionChangedEventArgs e)
     {
+        if (!suspendSelection)
+        {
+            UpdateSelectionBar(preview: true);
+        }
+    }
+
+    private void UpdateSelectionBar(bool preview = false)
+    {
         var selected = Selected();
         SelectionBar.Visibility = selected.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         SelectionText.Text = selected.Count == 1 ? "1 vidéo sélectionnée" : $"{selected.Count} vidéos sélectionnées";
+        if (!preview)
+        {
+            return;
+        }
+
         if (selected.Count == 1)
         {
             Preview(selected[0]);
@@ -398,7 +465,7 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
             switch (e.Key)
             {
                 case Key.Z:
-                    Undo();
+                    Undo(1);
                     return true;
                 case Key.F:
                     Search.Focus();
@@ -483,6 +550,7 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
 
         int moved = 0;
         string? error = null;
+        suspendSelection = true;
         foreach (var v in selected)
         {
             try
@@ -500,6 +568,7 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
             }
         }
 
+        suspendSelection = false;
         await LoadAsync();
         if (error is not null)
         {
@@ -507,8 +576,9 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
         }
         else if (moved > 0)
         {
+            // "Annuler" puts the whole group back, not only the last one.
             window.ShowToast(moved == 1 ? $"Déplacée dans {name}" : $"{moved} vidéos déplacées dans {name}", ToastKind.Success,
-                "Annuler", Undo, "Ctrl+Z");
+                "Annuler", () => Undo(moved));
         }
     }
 
@@ -544,19 +614,29 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
         }
 
         int done = 0;
-        foreach (var v in selected)
+        suspendSelection = true;
+        try
         {
-            try
+            foreach (var v in selected)
             {
-                Sorter.Trash(v.Path);
-                items.Remove(v);
-                done++;
-            }
-            catch (FileNotFoundException)
-            {
-                items.Remove(v);
+                try
+                {
+                    Sorter.Trash(v.Path);
+                    items.Remove(v);
+                    done++;
+                }
+                catch (FileNotFoundException)
+                {
+                    items.Remove(v);
+                }
             }
         }
+        finally
+        {
+            suspendSelection = false;
+        }
+
+        UpdateSelectionBar(preview: true);
 
         foreach (var f in folders)
         {
@@ -566,26 +646,40 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
         }
 
         UpdateEmpty();
-        window.ShowToast(done == 1 ? "À la corbeille" : $"{done} vidéos à la corbeille", ToastKind.Trash, "Annuler", Undo, "Ctrl+Z");
+        if (done > 0)
+        {
+            window.ShowToast(done == 1 ? "À la corbeille" : $"{done} vidéos à la corbeille", ToastKind.Trash, "Annuler", () => Undo(done));
+        }
     }
 
-    private void Undo()
+    /// <summary>Undoes the last <paramref name="steps"/> actions (a group move or trash is one step per video).</summary>
+    private void Undo(int steps)
     {
+        int undone = 0;
         try
         {
-            if (Sorter.Undo() is null)
+            for (int i = 0; i < steps; i++)
             {
-                window.ShowToast("Rien à annuler.", ToastKind.Info);
-                return;
+                if (Sorter.Undo() is null)
+                {
+                    break;
+                }
+
+                undone++;
             }
         }
         catch (IOException ex)
         {
             window.ShowToast(ex.Message, ToastKind.Error);
+        }
+
+        if (undone == 0)
+        {
+            window.ShowToast("Rien à annuler.", ToastKind.Info);
             return;
         }
 
-        window.ShowToast("Annulé", ToastKind.Info);
+        window.ShowToast(undone == 1 ? "Annulé" : $"{undone} actions annulées", ToastKind.Info);
         _ = LoadAsync();
     }
 
@@ -605,8 +699,24 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
 
     private async Task PlanRepairsAsync()
     {
+        int run = ++repairRun;
         var files = items.Where(i => !IsExport(i, AppServices.Current.Library)).Select(i => i.Path).ToList();
-        var plan = await Task.Run(() => NameRepair.Plan(files));
+        IReadOnlyList<RepairItem> plan;
+        try
+        {
+            plan = await Task.Run(() => NameRepair.Plan(files));
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            LogError(e);
+            return;
+        }
+
+        if (run != repairRun || RepairLayer.Visibility == Visibility.Visible)
+        {
+            return; // a newer plan is on its way, or the user is looking at this one
+        }
+
         repairs = plan.Select(p => new RepairRow(p)).ToList();
         RepairButton.Visibility = repairs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         RepairCount.Text = repairs.Count.ToString();
@@ -675,7 +785,28 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
         }
 
         RepairApply.IsEnabled = false;
-        var result = await Task.Run(() => NameRepair.Apply(chosen, AppServices.Current.Journal));
+        RepairResult result;
+        try
+        {
+            result = await Task.Run(() => NameRepair.Apply(chosen, AppServices.Current.Journal));
+            if (result.Failed.Count > 0)
+            {
+                // The previewed file may take a moment to be released by VLC: one more try for those.
+                await Task.Delay(800);
+                var failed = result.Failed.Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var retry = await Task.Run(() => NameRepair.Apply(chosen.Where(c => failed.Contains(c.Path) && File.Exists(c.Path)),
+                    AppServices.Current.Journal));
+                result = new RepairResult([.. result.Renamed, .. retry.Renamed], retry.Failed);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogError(ex);
+            window.ShowToast("Renommage interrompu : " + ex.Message, ToastKind.Error);
+            UpdateRepairButton();
+            return;
+        }
+
         CloseRepair();
         SetItems([]);
         await LoadAsync();
