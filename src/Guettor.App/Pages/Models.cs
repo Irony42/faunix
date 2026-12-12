@@ -23,6 +23,13 @@ public sealed partial class VideoItem : ObservableObject
 
     public string FileName => System.IO.Path.GetFileName(Path);
 
+    public string FolderName => System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(Path)) ?? "";
+
+    public string MonthText => Capitalize(Shot.Value.ToString("MMMM yyyy", Fr));
+
+    /// <summary>Sorts the grid's month groups (newest first).</summary>
+    public DateTime Month => new(Shot.Value.Year, Shot.Value.Month, 1);
+
     [ObservableProperty]
     public partial ShotTime Shot { get; private set; }
 
@@ -71,6 +78,7 @@ public sealed partial class VideoItem : ObservableObject
         Path = newPath;
         OnPropertyChanged(nameof(Path));
         OnPropertyChanged(nameof(FileName));
+        OnPropertyChanged(nameof(FolderName));
         OnPropertyChanged(nameof(HasDateInName));
     }
 

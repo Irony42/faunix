@@ -38,17 +38,9 @@ public sealed record ShotTime(DateTime Value, ShotTimeSource Source)
         }
 
         var modified = DateTime.SpecifyKind(File.GetLastWriteTime(path), DateTimeKind.Unspecified);
-        return NameDate(Path.GetFileName(path)) is { } named && named != modified.Date
-            ? new ShotTime(named, ShotTimeSource.FileName)
+        return VideoName.TryGetDate(Path.GetFileName(path), out var named, out _)
+            && named.ToDateTime(TimeOnly.MinValue) != modified.Date
+            ? new ShotTime(named.ToDateTime(TimeOnly.MinValue), ShotTimeSource.FileName)
             : new ShotTime(modified, ShotTimeSource.FileModified);
     }
-
-    /// <summary>A date at the start of a name, "2025-03-01_" or "2025-03-01-" (sites that re-encode
-    /// videos change the separator).</summary>
-    private static DateTime? NameDate(string name) =>
-        name.Length > 11 && (name[10] == '_' || name[10] == '-')
-        && DateTime.TryParseExact(name[..10], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
-            System.Globalization.DateTimeStyles.None, out var date)
-            ? date
-            : null;
 }

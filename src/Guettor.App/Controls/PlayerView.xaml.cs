@@ -52,6 +52,17 @@ public partial class PlayerView : UserControl
 
     public bool KeepAdjust => KeepToggle.IsChecked == true;
 
+    /// <summary>A narrow player (the explorer's preview): no frame-step buttons nor speed chips.</summary>
+    public bool Compact
+    {
+        get => StepButtons.Visibility != Visibility.Visible;
+        set
+        {
+            StepButtons.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            SpeedBox.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
     public void Open(string path)
     {
         if (!KeepAdjust && !Player.Adjust.IsNeutral)

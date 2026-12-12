@@ -9,7 +9,8 @@ namespace Guettor.Core.Naming;
 /// </summary>
 public static partial class VideoName
 {
-    [GeneratedRegex(@"^(\d{4})-(\d{2})-(\d{2})_(.+)$")]
+    // "-" too: sites that re-encode a video keep the date but change the separator.
+    [GeneratedRegex(@"^(\d{4})-(\d{2})-(\d{2})[_-](.+)$")]
     private static partial Regex DatePrefixRegex();
 
     [GeneratedRegex(@"^(.*) \((\d+)\)$")]
@@ -18,7 +19,7 @@ public static partial class VideoName
     public static string WithDate(string originalFileName, DateTime shot) =>
         shot.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "_" + originalFileName;
 
-    /// <summary>True when the name starts with a valid <c>AAAA-MM-JJ_</c> date.</summary>
+    /// <summary>True when the name starts with a valid <c>AAAA-MM-JJ_</c> (or <c>AAAA-MM-JJ-</c>) date.</summary>
     public static bool TryGetDate(string fileName, out DateOnly date, out string rest)
     {
         date = default;
