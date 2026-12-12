@@ -15,6 +15,8 @@ English; the README is in French. The original plan with mock-ups is `docs/plan.
 | `dotnet build Guettor.slnx` | Builds everything (warnings are errors) |
 | `dotnet test Guettor.slnx` | All unit tests (xUnit). Must be green before any commit |
 | `$env:GUETTOR_LIBRARY='D:\Camera chasse'; dotnet test Guettor.slnx --filter RealLibraryTests` | Read-only check of the filming-time reader and the name repair on the real library |
+| `.\dev\publish.ps1 -Ffmpeg <path>` | Self-contained build in `dist\Guettor`, ffmpeg copied into `dist\Guettor\ffmpeg` |
+| `$env:GUETTOR_DATA='D:\Guettor-test\data'` then run the app | Settings, journal and thumbnails in that folder instead of `%LOCALAPPDATA%\Guettor`: test on a copy of the library, never on the real one |
 
 ## Layout
 
@@ -26,11 +28,31 @@ src/Guettor.Core/           No UI, net10.0, fully tested.
   Media/ThumbnailCache.cs   One JPEG per video, keyed by path + size + mtime
   Naming/                   ShotTime (where the filming time comes from), VideoName (AAAA-MM-JJ_name,
                             "(2)" suffixes, original key), NameRepair (undated and UTC-shifted names)
-  Import/                   LibraryIndex (camera name + size), ImportPlanner, Importer (.part then rename)
+  Import/                   LibraryIndex (camera name + size), ImportPlanner, Importer (.part then rename),
+                            CardCleaner (erases card videos whose copy matches name, size and bytes)
   Library/                  VideoLibrary (root, inbox, export, categories = sub-folders), FileState
   Sorting/                  Sorter (move, deferred trash, undo), Journal (JSON lines)
   Settings/                 GuettorSettings + SettingsStore (JSON), ShortcutAssigner (stable keys)
 tests/Guettor.Core.Tests/   xUnit; Fixtures/*.bin are real AVI headers (bytes before the frames only)
+src/Guettor.App/            WPF window (net10.0-windows), no logic worth testing apart from wiring.
+  Infrastructure/           AppServices (one instance: settings, sorter, ffmpeg), Anim (easings, helpers)
+  Video/VlcPlayer.cs        LibVLC through video callbacks into a WriteableBitmap (adjust filter works there)
+  Controls/                 PlayerView (transport, picture settings, I/O marks), ExportDialog (sheet + capture)
+  Pages/                    ImportPage, SortPage, ExplorerPage, SettingsPage; IPage gets the keys first
+```
+
+## App traps
+
+- Keys: digits on an AZERTY keyboard arrive with Shift; accept digits with or without it.
+- The window routes keys to the page only when no TextBox has the focus, and to nothing else while
+  the export sheet is open. A page that rebuilds a list must not let the transient selection open
+  or close the preview (see `suspendSelection` in ExplorerPage).
+- `ListCollectionView.DeferRefresh` plus collection changes throws: ExplorerPage builds a new view
+  instead.
+- VLC keeps the file open for a moment after `Close()`: moves and renames retry for a few seconds.
+- PowerShell 5.1 scripts that contain French text need a UTF-8 BOM.
+
+```
 ```
 
 ## Rules that are easy to break

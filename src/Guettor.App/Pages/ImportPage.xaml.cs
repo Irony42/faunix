@@ -9,6 +9,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Guettor.App.Infrastructure;
 using Guettor.Core.Import;
+using Guettor.Core.Library;
 using Guettor.Core.Naming;
 
 namespace Guettor.App.Pages;
@@ -531,11 +532,14 @@ public partial class ImportPage : UserControl, IPage
             DoneTitle.Text = ok == 0 ? "Aucune vidéo copiée"
                 : $"{ok} vidéo{(ok > 1 ? "s" : "")} prête{(ok > 1 ? "s" : "")} à trier";
             DoneDetail.Text = failed == 0
-                ? "Elles sont dans « A trier », nommées avec leur date de tournage. La carte n'a pas été modifiée."
+                ? (ok == 1 ? "Elle est dans « A trier », nommée avec sa date de prise de vue." : "Elles sont dans « A trier », nommées avec leur date de prise de vue.") + " La carte n'a pas été modifiée."
                 : $"{failed} n'ont pas pu être copiées ({result!.Failed[0].Error}). Les autres sont dans « A trier ».";
         }
 
         GoSortButton.Visibility = ok > 0 || cancelled ? Visibility.Visible : Visibility.Collapsed;
+        EraseConfirm.Visibility = Visibility.Collapsed;
+        erasePlan = [];
+        EraseCardButton.Visibility = !cancelled && failed == 0 && ok > 0 ? Visibility.Visible : Visibility.Collapsed;
         PlayCheck();
         window.Sorter.Reload(keepCurrent: true);
         if (ok > 0)
@@ -543,6 +547,91 @@ public partial class ImportPage : UserControl, IPage
             window.ShowToast($"{ok} vidéo{(ok > 1 ? "s" : "")} importée{(ok > 1 ? "s" : "")}.");
         }
 
+    }
+
+    // ---- Emptying the card ------------------------------------------------------------------------------
+
+    private IReadOnlyList<CardCopy> erasePlan = [];
+
+    private async void OnEraseCard(object sender, RoutedEventArgs e)
+    {
+        string card = Source;
+        var library = AppServices.Current.Library;
+        EraseCardButton.IsEnabled = false;
+        try
+        {
+            erasePlan = await Task.Run(() => CardCleaner.Plan(card, LibraryIndex.Build(library)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            window.ShowToast("Carte illisible : " + ex.Message, ToastKind.Error);
+            return;
+        }
+        finally
+        {
+            EraseCardButton.IsEnabled = true;
+        }
+
+        int total = VideoCountOnCard(card);
+        if (erasePlan.Count == 0)
+        {
+            window.ShowToast("Aucune vidéo de la carte n'a de copie vérifiée : rien à effacer.", ToastKind.Info);
+            return;
+        }
+
+        int n = erasePlan.Count;
+        EraseTitle.Text = n == 1 ? "Effacer 1 vidéo de la carte ?" : $"Effacer {n} vidéos de la carte ?";
+        EraseDetail.Text = (n == total ? "Toutes ont " : $"{n} sur {total} ont ")
+            + "une copie identique dans la bibliothèque. Une carte n'a pas de corbeille : elles seront effacées pour de bon."
+            + (n < total ? " Les autres restent sur la carte." : "");
+        EraseGo.Content = n == 1 ? "Effacer la vidéo" : $"Effacer les {n} vidéos";
+        EraseConfirm.Visibility = Visibility.Visible;
+        Anim.Enter(EraseConfirm, 8, 260);
+    }
+
+    private static int VideoCountOnCard(string card)
+    {
+        try
+        {
+            return VideoLibrary.Videos(card).Count();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+    }
+
+    private void OnEraseCancel(object sender, RoutedEventArgs e)
+    {
+        erasePlan = [];
+        EraseConfirm.Visibility = Visibility.Collapsed;
+    }
+
+    private async void OnEraseGo(object sender, RoutedEventArgs e)
+    {
+        var plan = erasePlan;
+        erasePlan = [];
+        EraseConfirm.Visibility = Visibility.Collapsed;
+        if (plan.Count == 0)
+        {
+            return;
+        }
+
+        EraseCardButton.IsEnabled = false;
+        var (erased, failed) = await Task.Run(() => CardCleaner.Erase(plan, AppServices.Current.Journal));
+        EraseCardButton.Visibility = Visibility.Collapsed;
+        EraseCardButton.IsEnabled = true;
+        if (failed.Count == 0)
+        {
+            DoneDetail.Text = DoneDetail.Text.Replace("La carte n'a pas été modifiée.", "La carte a été vidée.");
+            window.ShowToast(erased == 1 ? "1 vidéo effacée de la carte" : $"{erased} vidéos effacées de la carte", ToastKind.Success);
+        }
+        else
+        {
+            window.ShowToast($"{erased} effacée(s), {failed.Count} gardée(s) : {failed[0].Error}", ToastKind.Error);
+        }
+
+        scanSignature = "";
     }
 
     private void PlayCheck()

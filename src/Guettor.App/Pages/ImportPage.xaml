@@ -260,7 +260,33 @@
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource SoftButton}" Margin="10,0,0,0" Padding="16,9" Content="Revenir à la carte" Click="OnBackToPlan"/>
+                            <Button x:Name="EraseCardButton" Style="{StaticResource GhostButton}" Margin="10,0,0,0" Padding="14,9" Click="OnEraseCard"
+                                    Visibility="Collapsed" Foreground="{StaticResource Muted}" ToolTip="Effacer de la carte les vidéos déjà copiées">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="13"/>
+                                    <TextBlock Text="Vider la carte" Margin="8,0,0,0"/>
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
+
+                        <!-- Erasing the card: asked once, since a card has no recycle bin -->
+                        <Border x:Name="EraseConfirm" Margin="0,20,0,0" Padding="18,14" CornerRadius="14" Background="{StaticResource DangerSoft}"
+                                BorderBrush="#55FF7D6B" BorderThickness="1" Visibility="Collapsed">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock x:Name="EraseTitle" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="EraseDetail" Foreground="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource SoftButton}" Padding="14,8" Content="Garder" Click="OnEraseCancel"/>
+                                    <Button x:Name="EraseGo" Style="{StaticResource DangerButton}" Padding="14,8" Margin="8,0,0,0" Content="Effacer" Click="OnEraseGo"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
                     </StackPanel>
                 </Grid>
             </Border>

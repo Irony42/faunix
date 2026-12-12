@@ -9,6 +9,73 @@ parcourir les dossiers, corriger les noms mal datés et exporter une vidéo, ou 
 
 Le plan de départ, avec les maquettes, est dans [docs/plan.html](docs/plan.html).
 
-## État
+## La date de prise de vue
 
-En cours de développement.
+La date du nom est celle que la caméra a écrite dans la vidéo, au même endroit que l'heure incrustée
+en bas de l'image. Les dates des fichiers ne servent pas : la date de création devient celle de la
+copie sur le PC, et la date de modification se décale d'une heure au changement d'heure. Aucune
+conversion en heure universelle non plus, la caméra n'a pas de fuseau.
+
+Seule une vidéo réenregistrée ailleurs (sans ce bloc de la caméra) prend sa date dans son nom ou,
+à défaut, dans la date du fichier. Elle est alors signalée comme incertaine.
+
+## Les trois écrans
+
+**Importer** (Ctrl+1). Guettor surveille la carte et liste les nouvelles vidéos avec le nom qu'elles
+auront. Celles déjà copiées (même nom de caméra, même taille) sont écartées. Si l'horloge de la
+caméra paraît fausse, on donne la vraie date de la première vidéo : toutes les autres sont
+décalées d'autant.
+
+**Trier** (Ctrl+2). Une vidéo à la fois, lancée tout de suite.
+
+| Touche | Action |
+| --- | --- |
+| 1 à 9, lettres | Classer dans le dossier qui porte cette touche |
+| Suppr | Rien dessus : à la corbeille, sans confirmation |
+| Espace ou ↓ / ↑ | Suivante / précédente |
+| Ctrl+Z | Annuler (corbeille comprise) |
+| P | Lecture / pause |
+| ← → · Maj+← → | 5 s en arrière / en avant · image par image |
+| − + | Vitesse |
+| B, C, G (Maj pour baisser) | Luminosité, contraste, ombres |
+| X · R | Réglage suivant (Nuit, Nuit+) · image d'origine |
+| I · O | Début et fin du passage à exporter |
+| Ctrl+E · Ctrl+S | Exporter en MP4 · enregistrer l'image affichée |
+| N | Nouveau dossier |
+
+Les réglages d'image se remettent à zéro à chaque vidéo, sauf si l'épingle (« Garder ces réglages ») est enfoncée.
+
+**Explorer** (Ctrl+3). Toutes les vidéos, rangées par mois, avec recherche (Ctrl+F) et filtre par
+période. On sélectionne une ou plusieurs vidéos pour les déplacer, les exporter ou les mettre à la
+corbeille. « Réparer les noms » propose de renommer les vidéos datées de la veille par l'ancien
+outil et celles qui n'ont pas de date.
+
+## Ce que Guettor ne fait jamais
+
+- Écraser un fichier : un nom déjà pris devient `nom (2).ext`.
+- Supprimer pour de bon : la corbeille de Windows, et Ctrl+Z tant que l'application est ouverte.
+- Écrire autre chose que les vidéos dans le dossier des caméras. Réglages, journal et miniatures sont
+  dans `%LOCALAPPDATA%\Guettor`.
+
+## Installer
+
+Il faut ffmpeg pour les miniatures et l'export. Pour construire une version autonome (sans .NET à
+installer) dans `dist\Guettor` :
+
+```powershell
+.\dev\publish.ps1 -Ffmpeg 'C:\chemin\vers\ffmpeg.exe'
+```
+
+Copier ensuite le dossier `dist\Guettor` où l'on veut et lancer `Guettor.exe`. Au premier lancement,
+choisir le dossier des vidéos et celui de la carte dans les réglages (roue dentée).
+
+## Développer
+
+.NET 10, WPF, LibVLCSharp. Voir [AGENTS.md](AGENTS.md).
+
+```powershell
+dotnet build Guettor.slnx
+dotnet test Guettor.slnx
+```
+
+`GUETTOR_DATA` remplace le dossier des réglages, pour tester sur une copie de la bibliothèque.
