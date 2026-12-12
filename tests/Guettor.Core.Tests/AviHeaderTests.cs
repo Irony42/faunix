@@ -81,4 +81,28 @@ public class AviHeaderTests
         Assert.False(shot.IsReliable);
         Assert.Equal(new DateTime(2025, 3, 1, 0, 30, 0), shot.Value);
     }
+
+    [Fact]
+    public void Without_the_camera_block_a_date_in_the_name_wins_over_a_reset_file_date()
+    {
+        using var dir = new TempDir();
+        string video = dir.Video(dir.Path, "2025-03-01-dscf0004_whjA0V4g.avi", Fixtures.NoVendorChunk);
+        File.SetLastWriteTime(video, new DateTime(2020, 5, 5, 12, 0, 0));
+
+        var shot = ShotTime.Of(video);
+
+        Assert.Equal(ShotTimeSource.FileName, shot.Source);
+        Assert.False(shot.IsReliable);
+        Assert.Equal(new DateTime(2025, 3, 1), shot.Value);
+    }
+
+    [Fact]
+    public void Without_the_camera_block_the_file_date_is_kept_when_it_matches_the_name()
+    {
+        using var dir = new TempDir();
+        string video = dir.Video(dir.Path, "2025-03-01_DSCF0004.avi", Fixtures.NoVendorChunk);
+        File.SetLastWriteTime(video, new DateTime(2025, 3, 1, 20, 28, 0));
+
+        Assert.Equal(new DateTime(2025, 3, 1, 20, 28, 0), ShotTime.Of(video).Value);
+    }
 }
