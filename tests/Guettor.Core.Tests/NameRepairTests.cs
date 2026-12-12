@@ -35,7 +35,7 @@ public class NameRepairTests
         string shifted = dir.Video(badger, "2024-03-11_DSCF0004.AVI", Fixtures.AfterMidnight2024);
         dir.Video(badger, "2024-03-12_DSCF0004.AVI", padding: 5);
 
-        var renamed = NameRepair.Apply(NameRepair.Plan([shifted]), NullJournal.Instance);
+        var renamed = NameRepair.Apply(NameRepair.Plan([shifted]), NullJournal.Instance).Renamed;
 
         Assert.Equal([Path.Combine(badger, "2024-03-12_DSCF0004 (2).AVI")], renamed);
     }

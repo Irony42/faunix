@@ -22,13 +22,21 @@ public sealed class JsonlJournal(string path) : IJournal
 
     private readonly Lock gate = new();
 
+    /// <summary>Best effort: a locked or unwritable journal must never make a done file operation look failed.</summary>
     public void Write(string action, string from, string? to = null)
     {
         string line = JsonSerializer.Serialize(new JournalEntry(DateTime.Now, action, from, to), Options);
         lock (gate)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.AppendAllText(path, line + Environment.NewLine);
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.AppendAllText(path, line + Environment.NewLine);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // the operation itself succeeded; losing one journal line is acceptable
+            }
         }
     }
 }

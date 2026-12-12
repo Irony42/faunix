@@ -79,10 +79,11 @@ public static partial class VideoName
         string ext = Path.GetExtension(desiredPath);
         var m = CopySuffixRegex().Match(stem);
         int n = 2;
-        if (m.Success)
+        if (m.Success && int.TryParse(m.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int k)
+            && k < int.MaxValue)
         {
             stem = m.Groups[1].Value;
-            n = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) + 1;
+            n = k + 1;
         }
 
         while (true)

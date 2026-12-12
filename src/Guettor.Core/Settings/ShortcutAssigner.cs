@@ -11,7 +11,7 @@ public static class ShortcutAssigner
     /// <summary>Letters the sorter uses for its own commands.</summary>
     public static readonly IReadOnlySet<string> Reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "B", "C", "G", "I", "M", "N", "O", "R", "X",
+        "B", "C", "G", "I", "M", "N", "O", "P", "R", "X",
     };
 
     public static Dictionary<string, string> Assign(IReadOnlyList<Category> categories,

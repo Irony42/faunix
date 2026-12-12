@@ -40,6 +40,7 @@ public sealed class ThumbnailCache(string folder, Ffmpeg ffmpeg, int width = 400
         }
 
         await slots.WaitAsync(cancel);
+        string? temp = null;
         try
         {
             if (File.Exists(target))
@@ -48,21 +49,30 @@ public sealed class ThumbnailCache(string folder, Ffmpeg ffmpeg, int width = 400
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            string temp = target + ".tmp.jpg";
+            temp = $"{target}.{Guid.NewGuid():N}.tmp.jpg";
             var duration = AviHeader.Read(video).Duration;
             var at = duration is { } d && d < TimeSpan.FromSeconds(4) ? d / 2 : TimeSpan.FromSeconds(2);
             await ffmpeg.RunAsync(FfmpegArgs.Frame(video, at, temp, width, quality: 4), cancel: cancel);
             File.Move(temp, target, overwrite: true);
             return target;
         }
-        catch (Exception e) when (e is FfmpegException or IOException or UnauthorizedAccessException
-            or System.ComponentModel.Win32Exception)
+        catch (Exception e) when (e is FfmpegException or IOException or UnauthorizedAccessException)
         {
             return null;
         }
         finally
         {
             slots.Release();
+            if (temp is not null && File.Exists(temp))
+            {
+                try
+                {
+                    File.Delete(temp);
+                }
+                catch (IOException)
+                {
+                }
+            }
         }
     }
 }

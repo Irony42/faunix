@@ -91,6 +91,53 @@ public class SorterTests
         Assert.True(File.Exists(video));
     }
 
+    [Fact]
+    public void Moving_to_the_folder_it_is_in_does_nothing()
+    {
+        using var dir = new TempDir();
+        string fox = dir.Sub("Renard");
+        string video = dir.Video(fox, "a.AVI");
+        var sorter = new Sorter(new FakeBin(), NullJournal.Instance);
+
+        Assert.Equal(video, sorter.Move(video, fox + "\\"));
+        Assert.Equal(0, sorter.UndoCount);
+        Assert.True(File.Exists(video));
+    }
+
+    [Fact]
+    public void An_undo_on_a_locked_file_can_be_retried()
+    {
+        using var dir = new TempDir();
+        string video = dir.Video(dir.Sub("A trier"), "a.AVI");
+        var sorter = new Sorter(new FakeBin(), NullJournal.Instance);
+        string moved = sorter.Move(video, dir.Sub("Renard"));
+
+        using (new FileStream(moved, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.ThrowsAny<IOException>(() => sorter.Undo());
+        }
+
+        Assert.Equal(1, sorter.UndoCount);
+        Assert.Equal(video, sorter.Undo()!.CurrentPath);
+    }
+
+    [Fact]
+    public void A_failed_eviction_is_reported()
+    {
+        using var dir = new TempDir();
+        string inbox = dir.Sub("A trier");
+        var sorter = new Sorter(new BrokenBin(), NullJournal.Instance, undoDepth: 1);
+        var failures = new List<string>();
+        sorter.RecycleFailed += (f, _) => failures.Add(f);
+        string a = dir.Video(inbox, "a.AVI"), b = dir.Video(inbox, "b.AVI");
+
+        sorter.Trash(a);
+        sorter.Trash(b);
+
+        Assert.Equal([a], failures);
+        Assert.True(File.Exists(a));
+    }
+
     private sealed class BrokenBin : IRecycleBin
     {
         public void Recycle(string path) => throw new IOException("locked");

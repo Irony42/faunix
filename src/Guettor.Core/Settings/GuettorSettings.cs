@@ -19,6 +19,9 @@ public sealed record GuettorSettings
     /// <summary>Playback speed a video starts at in the sorter.</summary>
     public double PlaybackRate { get; init; } = 2.0;
 
+    /// <summary>Sound off by default: the camera mostly records wind.</summary>
+    public bool Muted { get; init; } = true;
+
     /// <summary>Category name → key (a digit or a letter). Filled on first run, then kept stable.</summary>
     public Dictionary<string, string> Shortcuts { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 

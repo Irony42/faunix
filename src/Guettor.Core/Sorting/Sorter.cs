@@ -30,17 +30,29 @@ public sealed class Sorter(IRecycleBin recycleBin, IJournal journal, int undoDep
     private readonly LinkedList<SortStep> undo = new();
     private readonly HashSet<string> pendingTrash = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>A deferred trash that the recycle bin refused (file, reason). The file stayed in place.</summary>
+    public event Action<string, string>? RecycleFailed;
+
     public int UndoCount => undo.Count;
     public SortStep? LastStep => undo.Last?.Value;
 
     public bool IsPendingTrash(string path) => pendingTrash.Contains(path);
 
-    /// <summary>Moves <paramref name="file"/> into <paramref name="targetFolder"/>; returns its new path.</summary>
+    /// <summary>
+    /// Moves <paramref name="file"/> into <paramref name="targetFolder"/>; returns its new path. Moving a
+    /// file to the folder it is already in does nothing.
+    /// </summary>
     public string Move(string file, string targetFolder)
     {
         if (pendingTrash.Contains(file))
         {
             throw new InvalidOperationException("La vidéo est déjà partie à la corbeille.");
+        }
+
+        if (string.Equals(Path.GetFullPath(Path.GetDirectoryName(file)!).TrimEnd('\\'),
+                Path.GetFullPath(targetFolder).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+        {
+            return file;
         }
 
         Directory.CreateDirectory(targetFolder);
@@ -64,7 +76,11 @@ public sealed class Sorter(IRecycleBin recycleBin, IJournal journal, int undoDep
         }
     }
 
-    /// <summary>Undoes the last action; returns it (with the path the file is back at), or null.</summary>
+    /// <summary>
+    /// Undoes the last action; returns it (with the path the file is back at), or null when there is none.
+    /// A file locked by another program throws <see cref="IOException"/> and the step stays, so the user
+    /// can retry; a file that vanished meanwhile drops the step and throws <see cref="FileNotFoundException"/>.
+    /// </summary>
     public SortStep? Undo()
     {
         if (undo.Last is not { } node)
@@ -72,17 +88,24 @@ public sealed class Sorter(IRecycleBin recycleBin, IJournal journal, int undoDep
             return null;
         }
 
-        undo.RemoveLast();
         var step = node.Value;
         if (step.Action == SortAction.Trash)
         {
+            undo.RemoveLast();
             pendingTrash.Remove(step.CurrentPath);
             return step;
+        }
+
+        if (!File.Exists(step.CurrentPath))
+        {
+            undo.RemoveLast();
+            throw new FileNotFoundException("La vidéo n'est plus là : impossible d'annuler.", step.CurrentPath);
         }
 
         string back = VideoName.FreePath(step.OriginalPath);
         Directory.CreateDirectory(Path.GetDirectoryName(back)!);
         File.Move(step.CurrentPath, back);
+        undo.RemoveLast();
         journal.Write("undo-move", step.CurrentPath, back);
         return step with { CurrentPath = back };
     }
@@ -131,9 +154,10 @@ public sealed class Sorter(IRecycleBin recycleBin, IJournal journal, int undoDep
             journal.Write("recycle", file);
             return true;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception e) when (e is not OutOfMemoryException)
         {
             journal.Write("recycle-failed", file, e.Message);
+            RecycleFailed?.Invoke(file, e.Message);
             return false;
         }
     }

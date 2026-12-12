@@ -68,7 +68,8 @@ public static class FfmpegArgs
             args.Add("-an");
         }
 
-        args.AddRange(["-movflags", "+faststart", "-progress", "pipe:1", "-nostats", o.Output]);
+        // -f mp4: the output is a temporary ".part" file whose extension says nothing.
+        args.AddRange(["-movflags", "+faststart", "-progress", "pipe:1", "-nostats", "-f", "mp4", o.Output]);
         return args;
     }
 
@@ -211,7 +212,15 @@ public sealed class Ffmpeg(string executable)
             }
         };
 
-        process.Start();
+        try
+        {
+            process.Start();
+        }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            throw new FfmpegException($"Impossible de lancer ffmpeg ({Executable}) : {e.Message}");
+        }
+
         process.BeginErrorReadLine();
         process.BeginOutputReadLine();
         try

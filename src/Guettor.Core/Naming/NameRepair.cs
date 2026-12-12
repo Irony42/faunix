@@ -32,9 +32,10 @@ public static class NameRepair
             if (VideoName.TryGetDate(name, out var named, out _))
             {
                 var shot = ShotTime.Of(path);
-                // Only the exact pattern of the UTC bug, and only from the camera's own clock: a name may
-                // legitimately differ from the camera date when the clock was corrected at import.
-                if (shot.IsReliable && shot.Value.Hour < 3
+                // Only the exact pattern of the UTC bug (French time is UTC+1 or +2, so 00:00-01:59), and only
+                // from the camera's own clock. A clock corrected at import could in theory match too: the
+                // user confirms each rename in a list before anything changes.
+                if (shot.IsReliable && shot.Value.Hour < 2
                     && named == DateOnly.FromDateTime(shot.Value).AddDays(-1))
                 {
                     items.Add(new RepairItem(path, VideoName.ReplaceDate(name, shot.Value), RepairReason.PreviousDay, shot));
@@ -50,10 +51,11 @@ public static class NameRepair
         return items.OrderBy(i => i.Path, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    /// <summary>Renames each item (with a free name if taken); returns the new paths.</summary>
-    public static IReadOnlyList<string> Apply(IEnumerable<RepairItem> items, IJournal journal)
+    /// <summary>Renames each item (with a free name if taken). A file in use is skipped and reported.</summary>
+    public static RepairResult Apply(IEnumerable<RepairItem> items, IJournal journal)
     {
         var renamed = new List<string>();
+        var failed = new List<(string, string)>();
         foreach (var item in items)
         {
             if (!File.Exists(item.Path))
@@ -61,13 +63,22 @@ public static class NameRepair
                 continue;
             }
 
-            string target = VideoName.FreePath(System.IO.Path.Combine(
-                System.IO.Path.GetDirectoryName(item.Path)!, item.NewName));
-            File.Move(item.Path, target);
-            journal.Write("rename", item.Path, target);
-            renamed.Add(target);
+            try
+            {
+                string target = VideoName.FreePath(System.IO.Path.Combine(
+                    System.IO.Path.GetDirectoryName(item.Path)!, item.NewName));
+                File.Move(item.Path, target);
+                journal.Write("rename", item.Path, target);
+                renamed.Add(target);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                failed.Add((item.Path, e.Message));
+            }
         }
 
-        return renamed;
+        return new RepairResult(renamed, failed);
     }
 }
+
+public sealed record RepairResult(IReadOnlyList<string> Renamed, IReadOnlyList<(string Path, string Error)> Failed);
