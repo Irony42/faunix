@@ -90,3 +90,12 @@ dotnet test Guettor.slnx
 ```
 
 `GUETTOR_DATA` remplace le dossier des réglages, pour tester sur une copie de la bibliothèque.
+
+## Licence
+
+[MIT](LICENSE). La lecture vidéo passe par [LibVLCSharp](https://github.com/videolan/libvlcsharp) et
+LibVLC (LGPL-2.1 ou ultérieure), l'interface par CommunityToolkit.Mvvm (MIT), tous récupérés par
+NuGet. ffmpeg n'est pas dans le dépôt : `dev\publish.ps1` copie celui qu'on lui indique dans
+`dist\Guettor`, et une version publiée qui l'inclut suit aussi sa licence (LGPL ou GPL selon la
+version de ffmpeg). Le détail est dans [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), copié avec
+la licence dans chaque version publiée.
