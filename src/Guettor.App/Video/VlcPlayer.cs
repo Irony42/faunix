@@ -196,6 +196,9 @@ public sealed partial class VlcPlayer : ObservableObject, IDisposable
         Position = to;
     }
 
+    /// <summary>The player's own clock, not the last value pushed to <see cref="Position"/>.</summary>
+    public TimeSpan Now => Source is null ? TimeSpan.Zero : TimeSpan.FromMilliseconds(Math.Max(0, player.Time));
+
     public void SeekBy(TimeSpan delta) => Seek(TimeSpan.FromMilliseconds(player.Time) + delta);
 
     /// <summary>One picture forward (or back: MJPEG frames are all key frames, so seeking is exact).</summary>

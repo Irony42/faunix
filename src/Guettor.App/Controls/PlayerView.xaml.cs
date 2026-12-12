@@ -63,8 +63,73 @@ public partial class PlayerView : UserControl
         }
     }
 
+    private TimeSpan? markIn;
+    private TimeSpan? markOut;
+
+    /// <summary>Everything the export sheet needs from this player, or null when nothing is open.</summary>
+    public ExportRequest? ExportRequest() => Player.Source is null
+        ? null
+        : new ExportRequest(Player.Source, Player.Now, Player.Length > TimeSpan.Zero ? Player.Length : null,
+            markIn, markOut, Player.Adjust, Player.Snapshot());
+
+    private void SetMarks(TimeSpan? start, TimeSpan? end)
+    {
+        markIn = start;
+        markOut = end;
+        UpdateMarks();
+    }
+
+    private void UpdateMarks()
+    {
+        double length = Player.Length.TotalSeconds;
+        if ((markIn is null && markOut is null) || length <= 0)
+        {
+            MarkBand.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        double width = MarkLayer.ActualWidth;
+        double from = (markIn ?? TimeSpan.Zero).TotalSeconds / length;
+        double to = (markOut ?? Player.Length).TotalSeconds / length;
+        MarkBand.Visibility = Visibility.Visible;
+        Canvas.SetLeft(MarkBand, Math.Clamp(from, 0, 1) * width);
+        Canvas.SetTop(MarkBand, (MarkLayer.ActualHeight - MarkBand.Height) / 2);
+        MarkBand.Width = Math.Max(3, (Math.Clamp(to, 0, 1) - Math.Clamp(from, 0, 1)) * width);
+    }
+
+    private void OnMarkLayerSize(object sender, SizeChangedEventArgs e) => UpdateMarks();
+
+    private void Mark(bool start)
+    {
+        if (Player.Source is null)
+        {
+            return;
+        }
+
+        var at = Player.Now;
+        if (start)
+        {
+            SetMarks(at, markOut is { } o && o > at ? o : null);
+            ShowHud("Début du passage " + Format(at));
+        }
+        else
+        {
+            SetMarks(markIn is { } i && i < at ? i : null, at);
+            ShowHud("Fin du passage " + Format(at));
+        }
+    }
+
+    private void OnExportClick(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is MainWindow main)
+        {
+            main.OpenExport(this);
+        }
+    }
+
     public void Open(string path)
     {
+        SetMarks(null, null);
         if (!KeepAdjust && !Player.Adjust.IsNeutral)
         {
             SetAdjust(ImageAdjust.Neutral, hud: false);
@@ -148,6 +213,16 @@ public partial class PlayerView : UserControl
             case Key.X:
                 NextPreset();
                 return true;
+            case Key.I:
+                Mark(start: true);
+                return true;
+            case Key.O:
+                Mark(start: false);
+                return true;
+            case Key.Escape when markIn is not null || markOut is not null:
+                SetMarks(null, null);
+                ShowHud("Passage effacé");
+                return true;
             default:
                 return false;
         }
@@ -180,8 +255,11 @@ public partial class PlayerView : UserControl
                 PlayIcon.Text = Player.IsPlaying ? "" : "";
                 break;
             case nameof(VlcPlayer.Position):
+                UpdateTime();
+                break;
             case nameof(VlcPlayer.Length):
                 UpdateTime();
+                UpdateMarks();
                 break;
         }
     }

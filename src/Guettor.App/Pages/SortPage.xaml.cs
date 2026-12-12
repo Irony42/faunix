@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Guettor.App.Controls;
 using Guettor.App.Infrastructure;
 using Guettor.Core.Library;
 using Guettor.Core.Naming;
@@ -18,7 +19,7 @@ namespace Guettor.App.Pages;
 /// The sorting desk: the inbox queue on the left, the video in the middle, the folders on the right.
 /// One key moves the video to a folder (or to the recycle bin) and the next one starts at once.
 /// </summary>
-public partial class SortPage : UserControl, IPage
+public partial class SortPage : UserControl, IPage, IVideoPage
 {
     private readonly MainWindow window;
     private readonly ObservableCollection<VideoItem> queue = [];
@@ -62,6 +63,8 @@ public partial class SortPage : UserControl, IPage
     private VideoLibrary Library => AppServices.Current.Library;
 
     private Sorter Sorter => AppServices.Current.Sorter;
+
+    public PlayerView? ActivePlayer => current is not null ? Player : null;
 
     public void OnShown()
     {
@@ -832,6 +835,9 @@ public partial class SortPage : UserControl, IPage
         new("X", "Réglage suivant (Nuit, Nuit+)"),
         new("R", "Image d'origine"),
         new("M", "Son"),
+        new("I · O", "Début / fin du passage à exporter"),
+        new("Ctrl+E", "Exporter en MP4"),
+        new("Ctrl+S", "Enregistrer l'image affichée"),
         new("N", "Nouveau dossier"),
     ];
 

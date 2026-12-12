@@ -80,6 +80,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <Button x:Name="PlayButton" Width="42" Height="42" Click="OnPlay" ToolTip="Lecture / pause (P ou clic sur la vidéo)" Cursor="Hand"
@@ -112,8 +113,15 @@
                 <TextBlock Grid.Column="2" x:Name="TimeText" Style="{StaticResource Mono}" Foreground="{StaticResource Muted}"
                            VerticalAlignment="Center" Margin="10,0,12,0" MinWidth="92" Text="0:00 / 0:00"/>
 
-                <Slider Grid.Column="3" x:Name="Seek" Minimum="0" Maximum="1" VerticalAlignment="Center"
-                        PreviewMouseLeftButtonDown="OnSeekDown" PreviewMouseLeftButtonUp="OnSeekUp" ValueChanged="OnSeekChanged"/>
+                <Grid Grid.Column="3" VerticalAlignment="Center">
+                    <!-- The passage marked with I / O, under the seek bar -->
+                    <Canvas x:Name="MarkLayer" IsHitTestVisible="False" SizeChanged="OnMarkLayerSize">
+                        <Border x:Name="MarkBand" Height="16" CornerRadius="5" Background="{StaticResource AccentSoft}"
+                                BorderBrush="{StaticResource Accent}" BorderThickness="2,0" Visibility="Collapsed"/>
+                    </Canvas>
+                    <Slider x:Name="Seek" Minimum="0" Maximum="1" VerticalAlignment="Center"
+                            PreviewMouseLeftButtonDown="OnSeekDown" PreviewMouseLeftButtonUp="OnSeekUp" ValueChanged="OnSeekChanged"/>
+                </Grid>
 
                 <!-- Speed: a pill slides under the chosen chip -->
                 <Border Grid.Column="4" x:Name="SpeedBox" Margin="14,0,4,0" Background="#40000000" CornerRadius="9" Padding="3" VerticalAlignment="Center">
@@ -132,6 +140,8 @@
                               Click="OnMute" ToolTip="Son (M)"/>
                 <ToggleButton Grid.Column="6" x:Name="AdjustToggle" Style="{StaticResource IconToggle}" Content="&#xE706;" Margin="2,0,0,0"
                               Click="OnAdjustToggle" ToolTip="Luminosité et contraste"/>
+                <Button Grid.Column="7" x:Name="ExportButton" Style="{StaticResource IconButton}" Content="&#xE898;" Margin="2,0,0,0"
+                        Click="OnExportClick" ToolTip="Exporter en MP4 (Ctrl+E) · I / O : début et fin du passage"/>
             </Grid>
         </Border>
 
@@ -142,6 +152,7 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <Grid.Resources>

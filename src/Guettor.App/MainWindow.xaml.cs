@@ -6,6 +6,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using Guettor.App.Controls;
 using Guettor.App.Infrastructure;
 using Guettor.App.Pages;
 
@@ -25,6 +26,12 @@ public interface IPage
     void OnShown();
     void OnHidden();
     bool HandleKey(KeyEventArgs e);
+}
+
+/// <summary>A page that shows a video: Ctrl+E and Ctrl+S act on its player.</summary>
+public interface IVideoPage
+{
+    PlayerView? ActivePlayer { get; }
 }
 
 public partial class MainWindow : Window
@@ -189,6 +196,16 @@ public partial class MainWindow : Window
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (Export.IsOpen)
+        {
+            if (Keyboard.FocusedElement is not TextBox || e.Key is Key.Escape)
+            {
+                e.Handled = Export.HandleKey(e);
+            }
+
+            return;
+        }
+
         if (Keyboard.FocusedElement is TextBox)
         {
             if (e.Key == Key.Escape)
@@ -210,10 +227,40 @@ public partial class MainWindow : Window
             return;
         }
 
+        // Ctrl+E exports, Ctrl+S saves the picture on screen, from any screen with a video.
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.E or Key.S
+            && current is IVideoPage { ActivePlayer: { } player })
+        {
+            if (e.Key == Key.E)
+            {
+                OpenExport(player);
+            }
+            else if (player.ExportRequest() is { } r)
+            {
+                _ = ExportDialog.Capture(this, r);
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (current is IPage page && page.HandleKey(e))
         {
             e.Handled = true;
         }
+    }
+
+    /// <summary>Opens the export sheet for what <paramref name="player"/> shows.</summary>
+    public void OpenExport(PlayerView player)
+    {
+        if (player.ExportRequest() is not { } request)
+        {
+            ShowToast("Choisissez d'abord une vidéo.", ToastKind.Info);
+            return;
+        }
+
+        player.Player.Pause();
+        Export.Open(request);
     }
 
     // ---- Ambient background -------------------------------------------------------------------------

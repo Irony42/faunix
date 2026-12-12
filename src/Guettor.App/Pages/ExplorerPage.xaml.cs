@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Guettor.App.Controls;
 using Guettor.App.Infrastructure;
 using Guettor.Core.Library;
 using Guettor.Core.Naming;
@@ -67,7 +68,7 @@ public sealed partial class RepairRow : ObservableObject
 }
 
 /// <summary>Every video of the library as a thumbnail grid, by month, with a preview and bulk moves.</summary>
-public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
+public partial class ExplorerPage : UserControl, IPage, IVideoPage, INotifyPropertyChanged
 {
     private readonly MainWindow window;
     private readonly ObservableCollection<FolderEntry> folders = [];
@@ -92,7 +93,6 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
         Player.Compact = true;
         Folders.ItemsSource = folders;
         SetItems([]);
-        ExportButton.Visibility = Visibility.Collapsed;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -105,6 +105,8 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
         Folders.SelectedItem is FolderEntry { Kind: FolderKind.All } ? Visibility.Visible : Visibility.Collapsed;
 
     private Sorter Sorter => AppServices.Current.Sorter;
+
+    public PlayerView? ActivePlayer => previewed is not null ? Player : null;
 
     public void OnShown()
     {
@@ -502,6 +504,8 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
             case Key.R:
             case Key.X:
             case Key.M:
+            case Key.I:
+            case Key.O:
                 return previewed is not null && Player.HandleKey(e);
             default:
                 return false;
@@ -691,9 +695,7 @@ public partial class ExplorerPage : UserControl, IPage, INotifyPropertyChanged
         }
     }
 
-    private void OnExport(object sender, RoutedEventArgs e)
-    {
-    }
+    private void OnExport(object sender, RoutedEventArgs e) => window.OpenExport(Player);
 
     // ---- Name repair -------------------------------------------------------------------------------------
 
