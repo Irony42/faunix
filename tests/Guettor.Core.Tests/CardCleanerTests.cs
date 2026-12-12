@@ -73,4 +73,51 @@ public class CardCleanerTests
         Assert.Empty(CardCleaner.Plan(card, LibraryIndex.Build(library)));
         Assert.True(File.Exists(video));
     }
+
+    [Fact]
+    public void Same_name_size_head_and_tail_but_another_middle_is_not_a_copy()
+    {
+        using var dir = new TempDir();
+        string card = dir.Sub("card");
+        string video = dir.Video(card, "DSCF0008.AVI", Fixtures.Night2022, padding: 300_000);
+        var library = new VideoLibrary(dir.Sub("root"));
+        string other = dir.Video(dir.Sub("root", "Renard"), "2022-01-03_DSCF0008.AVI", Fixtures.Night2022, padding: 300_000);
+        var bytes = File.ReadAllBytes(other);
+        bytes[bytes.Length / 2] = 1; // another clip after the numbering restarted: only the frames differ
+        File.WriteAllBytes(other, bytes);
+
+        Assert.Empty(CardCleaner.Plan(card, LibraryIndex.Build(library)));
+        Assert.True(File.Exists(video));
+    }
+
+    [Fact]
+    public void One_library_copy_vouches_for_one_card_video_only()
+    {
+        using var dir = new TempDir();
+        string card = dir.Sub("card");
+        dir.Video(card, "DSCF0008.AVI", Fixtures.Night2022, padding: 500);
+        dir.Video(card, "DSCF0008 (2).AVI", Fixtures.Night2022, padding: 500);
+        var library = new VideoLibrary(dir.Sub("root"));
+        dir.Video(dir.Sub("root", "Renard"), "2022-01-03_DSCF0008.AVI", Fixtures.Night2022, padding: 500);
+
+        Assert.Single(CardCleaner.Plan(card, LibraryIndex.Build(library)));
+    }
+
+    [Fact]
+    public void A_card_video_replaced_after_the_check_is_kept()
+    {
+        using var dir = new TempDir();
+        string card = dir.Sub("card");
+        string video = dir.Video(card, "DSCF0008.AVI", Fixtures.Night2022, padding: 500);
+        var library = new VideoLibrary(dir.Sub("root"));
+        dir.Video(dir.Sub("root", "Renard"), "2022-01-03_DSCF0008.AVI", Fixtures.Night2022, padding: 500);
+
+        var plan = CardCleaner.Plan(card, LibraryIndex.Build(library));
+        File.SetLastWriteTimeUtc(video, DateTime.UtcNow.AddMinutes(-5)); // another card in the same reader
+        var (erased, kept) = CardCleaner.Erase(plan, NullJournal.Instance);
+
+        Assert.Equal(0, erased);
+        Assert.Single(kept);
+        Assert.True(File.Exists(video));
+    }
 }

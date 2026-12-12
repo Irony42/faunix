@@ -1,103 +1,179 @@
+using System.Runtime.InteropServices;
 using Guettor.Core.Library;
 using Guettor.Core.Sorting;
 
 namespace Guettor.Core.Import;
 
-/// <summary>A card video that can be erased, with the library file that holds the same video.</summary>
-public sealed record CardCopy(string CardPath, string LibraryPath, long Size);
+/// <summary>A card video that can be erased, with the library file that holds the same bytes.</summary>
+public sealed record CardCopy(string CardPath, string LibraryPath, long Size, DateTime CardWriteTimeUtc);
 
 /// <summary>
 /// Empties the camera card once its videos are in the library. A card has no recycle bin, so a video is
-/// erased only when the library holds a copy with the same camera name, the same size and the same bytes
-/// at the start and at the end of the file.
+/// erased only when a library file holds exactly the same bytes, compared in full: the camera restarts
+/// its numbering after each wipe and its clips often have the same size, so name and size prove nothing.
 /// </summary>
-public static class CardCleaner
+public static partial class CardCleaner
 {
-    private const int Probe = 64 * 1024;
+    private const int Buffer = 1 << 20;
 
-    /// <summary>The card videos that have a checked copy in the library; the others are left out.</summary>
-    public static IReadOnlyList<CardCopy> Plan(string cardFolder, LibraryIndex index)
+    /// <summary>
+    /// The card videos that have an identical copy in the library; the others are left out. Each library
+    /// file vouches for one card video at most. Reads every byte of both sides: slow, on purpose.
+    /// </summary>
+    public static IReadOnlyList<CardCopy> Plan(string cardFolder, LibraryIndex index, IProgress<double>? progress = null,
+        CancellationToken cancel = default)
     {
-        string card = Path.GetFullPath(cardFolder);
         var result = new List<CardCopy>();
-        foreach (string path in VideoLibrary.Videos(cardFolder))
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var videos = VideoLibrary.Videos(cardFolder).ToList();
+        for (int i = 0; i < videos.Count; i++)
         {
+            cancel.ThrowIfCancellationRequested();
+            string path = videos[i];
             try
             {
-                long size = new FileInfo(path).Length;
-                if (index.Find(Path.GetFileName(path), size) is not { } copy
-                    || IsInside(Path.GetFullPath(copy), card)
-                    || !FileState.IsComplete(path)
-                    || !SameEnds(path, copy, size))
+                var info = new FileInfo(path);
+                if (index.Find(info.Name, info.Length) is { } copy
+                    && !used.Contains(Path.GetFullPath(copy))
+                    && FileState.IsComplete(path)
+                    && !SameFile(path, copy)
+                    && SameBytes(path, copy, cancel))
                 {
-                    continue;
+                    used.Add(Path.GetFullPath(copy));
+                    result.Add(new CardCopy(path, copy, info.Length, info.LastWriteTimeUtc));
                 }
-
-                result.Add(new CardCopy(path, copy, size));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 // unreadable or pulled out: kept on the card
             }
+
+            progress?.Report((i + 1.0) / videos.Count);
         }
 
         return result;
     }
 
-    /// <summary>Erases the planned videos for good. Returns the number erased and the failures.</summary>
-    public static (int Erased, IReadOnlyList<(string Path, string Error)> Failed) Erase(
+    /// <summary>Erases the planned videos for good. Returns the number erased and the ones kept, with why.</summary>
+    public static (int Erased, IReadOnlyList<(string Path, string Error)> Kept) Erase(
         IEnumerable<CardCopy> plan, IJournal journal)
     {
         int erased = 0;
-        var failed = new List<(string, string)>();
+        var kept = new List<(string, string)>();
         foreach (var item in plan)
         {
             try
             {
-                // Checked again just before: the library copy may have been moved or deleted meanwhile.
-                if (!File.Exists(item.LibraryPath) || new FileInfo(item.LibraryPath).Length != item.Size)
+                // Checked again just before: the card may have been swapped, the copy moved or deleted.
+                var card = new FileInfo(item.CardPath);
+                if (!card.Exists || card.Length != item.Size || card.LastWriteTimeUtc != item.CardWriteTimeUtc)
                 {
-                    failed.Add((item.CardPath, "la copie n'est plus dans la bibliothèque"));
+                    kept.Add((item.CardPath, "la vidéo de la carte a changé"));
+                    continue;
+                }
+
+                var copy = new FileInfo(item.LibraryPath);
+                if (!copy.Exists || copy.Length != item.Size)
+                {
+                    kept.Add((item.CardPath, "la copie n'est plus dans la bibliothèque"));
                     continue;
                 }
 
                 File.Delete(item.CardPath);
-                journal.Write("card-erase", item.CardPath, item.LibraryPath);
                 erased++;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException
+                or System.Security.SecurityException)
+            {
+                kept.Add((item.CardPath, e.Message));
+                continue;
+            }
+
+            try
+            {
+                journal.Write("card-erase", item.CardPath, item.LibraryPath);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                failed.Add((item.CardPath, e.Message));
+                // the erase happened; only its trace is missing
             }
         }
 
-        return (erased, failed);
+        return (erased, kept);
     }
 
-    private static bool IsInside(string path, string folder) =>
-        path.StartsWith(folder.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-
-    private static bool SameEnds(string a, string b, long size)
+    private static bool SameBytes(string a, string b, CancellationToken cancel)
     {
-        using var fa = new FileStream(a, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        using var fb = new FileStream(b, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        if (fb.Length != size)
+        using var fa = new FileStream(a, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, Buffer, FileOptions.SequentialScan);
+        using var fb = new FileStream(b, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, Buffer, FileOptions.SequentialScan);
+        if (fa.Length != fb.Length)
         {
             return false;
         }
 
-        return SameAt(fa, fb, 0, size) && SameAt(fa, fb, Math.Max(0, size - Probe), size);
+        var ba = new byte[Buffer];
+        var bb = new byte[Buffer];
+        while (true)
+        {
+            cancel.ThrowIfCancellationRequested();
+            int na = fa.ReadAtLeast(ba, ba.Length, throwOnEndOfStream: false);
+            int nb = fb.ReadAtLeast(bb, bb.Length, throwOnEndOfStream: false);
+            if (na != nb || !ba.AsSpan(0, na).SequenceEqual(bb.AsSpan(0, nb)))
+            {
+                return false;
+            }
+
+            if (na == 0)
+            {
+                return true;
+            }
+        }
     }
 
-    private static bool SameAt(FileStream fa, FileStream fb, long offset, long size)
+    /// <summary>
+    /// True when both paths reach the same file (a junction, a link, the card folder inside the library):
+    /// that "copy" would vanish with the erase.
+    /// </summary>
+    internal static bool SameFile(string a, string b)
     {
-        int length = (int)Math.Min(Probe, size - offset);
-        var ba = new byte[length];
-        var bb = new byte[length];
-        fa.Position = offset;
-        fb.Position = offset;
-        fa.ReadExactly(ba);
-        fb.ReadExactly(bb);
-        return ba.AsSpan().SequenceEqual(bb);
+        if (string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        using var fa = new FileStream(a, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var fb = new FileStream(b, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        if (!GetFileInformationByHandle(fa.SafeFileHandle, out var ia) || !GetFileInformationByHandle(fb.SafeFileHandle, out var ib))
+        {
+            return true; // cannot tell: treat as the same, so nothing is erased
+        }
+
+        return ia.VolumeSerialNumber == ib.VolumeSerialNumber && ia.FileIndexHigh == ib.FileIndexHigh
+            && ia.FileIndexLow == ib.FileIndexLow;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ByHandleFileInformation
+    {
+        public uint FileAttributes;
+        public long CreationTime;
+        public long LastAccessTime;
+        public long LastWriteTime;
+        public uint VolumeSerialNumber;
+        public uint FileSizeHigh;
+        public uint FileSizeLow;
+        public uint NumberOfLinks;
+        public uint FileIndexHigh;
+        public uint FileIndexLow;
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle handle,
+        out ByHandleFileInformation info);
 }

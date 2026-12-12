@@ -29,7 +29,7 @@ src/Guettor.Core/           No UI, net10.0, fully tested.
   Naming/                   ShotTime (where the filming time comes from), VideoName (AAAA-MM-JJ_name,
                             "(2)" suffixes, original key), NameRepair (undated and UTC-shifted names)
   Import/                   LibraryIndex (camera name + size), ImportPlanner, Importer (.part then rename),
-                            CardCleaner (erases card videos whose copy matches name, size and bytes)
+                            CardCleaner (erases card videos whose library copy has every byte equal)
   Library/                  VideoLibrary (root, inbox, export, categories = sub-folders), FileState
   Sorting/                  Sorter (move, deferred trash, undo), Journal (JSON lines)
   Settings/                 GuettorSettings + SettingsStore (JSON), ShortcutAssigner (stable keys)

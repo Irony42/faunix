@@ -417,6 +417,7 @@ public partial class ImportPage : UserControl, IPage
 
         var library = AppServices.Current.Library;
         running = true;
+        importedSource = scannedSource;
         cancel = new CancellationTokenSource();
         ShowPanel(ProgressPanel);
         ProgressTitle.Text = $"Copie de {todo.Count} vidéo{(todo.Count > 1 ? "s" : "")}…";
@@ -537,8 +538,7 @@ public partial class ImportPage : UserControl, IPage
         }
 
         GoSortButton.Visibility = ok > 0 || cancelled ? Visibility.Visible : Visibility.Collapsed;
-        EraseConfirm.Visibility = Visibility.Collapsed;
-        erasePlan = [];
+        HideErase();
         EraseCardButton.Visibility = !cancelled && failed == 0 && ok > 0 ? Visibility.Visible : Visibility.Collapsed;
         PlayCheck();
         window.Sorter.Reload(keepCurrent: true);
@@ -552,37 +552,62 @@ public partial class ImportPage : UserControl, IPage
     // ---- Emptying the card ------------------------------------------------------------------------------
 
     private IReadOnlyList<CardCopy> erasePlan = [];
+    private string? importedSource;
+    private CancellationTokenSource? eraseCheck;
 
     private async void OnEraseCard(object sender, RoutedEventArgs e)
     {
-        string card = Source;
+        // The folder that was imported, not whatever the settings point at now.
+        if (importedSource is not { } card || eraseCheck is not null)
+        {
+            return;
+        }
+
         var library = AppServices.Current.Library;
+        eraseCheck = new CancellationTokenSource();
+        var label = (TextBlock)((StackPanel)EraseCardButton.Content).Children[1];
         EraseCardButton.IsEnabled = false;
+        var progress = new Progress<double>(p => label.Text = $"Vérification… {p * 100:0} %");
         try
         {
-            erasePlan = await Task.Run(() => CardCleaner.Plan(card, LibraryIndex.Build(library)));
+            var token = eraseCheck.Token;
+            erasePlan = await Task.Run(() => CardCleaner.Plan(card, LibraryIndex.Build(library), progress, token));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             window.ShowToast("Carte illisible : " + ex.Message, ToastKind.Error);
             return;
         }
         finally
         {
+            eraseCheck.Dispose();
+            eraseCheck = null;
+            label.Text = "Vider la carte";
             EraseCardButton.IsEnabled = true;
+        }
+
+        if (DonePanel.Visibility != Visibility.Visible)
+        {
+            erasePlan = [];
+            return;
         }
 
         int total = VideoCountOnCard(card);
         if (erasePlan.Count == 0)
         {
-            window.ShowToast("Aucune vidéo de la carte n'a de copie vérifiée : rien à effacer.", ToastKind.Info);
+            window.ShowToast("Aucune vidéo de la carte n'a de copie identique : rien à effacer.", ToastKind.Info);
             return;
         }
 
         int n = erasePlan.Count;
         EraseTitle.Text = n == 1 ? "Effacer 1 vidéo de la carte ?" : $"Effacer {n} vidéos de la carte ?";
-        EraseDetail.Text = (n == total ? "Toutes ont " : $"{n} sur {total} ont ")
-            + "une copie identique dans la bibliothèque. Une carte n'a pas de corbeille : elles seront effacées pour de bon."
+        EraseDetail.Text = (n == total ? (n == 1 ? "Elle a " : "Toutes ont ") : $"{n} sur {total} ont ")
+            + "une copie identique, octet par octet, dans la bibliothèque. Une carte n'a pas de corbeille : "
+            + (n == 1 ? "elle sera effacée" : "elles seront effacées") + " pour de bon."
             + (n < total ? " Les autres restent sur la carte." : "");
         EraseGo.Content = n == 1 ? "Effacer la vidéo" : $"Effacer les {n} vidéos";
         EraseConfirm.Visibility = Visibility.Visible;
@@ -601,39 +626,55 @@ public partial class ImportPage : UserControl, IPage
         }
     }
 
-    private void OnEraseCancel(object sender, RoutedEventArgs e)
+    private void HideErase()
     {
+        eraseCheck?.Cancel();
         erasePlan = [];
         EraseConfirm.Visibility = Visibility.Collapsed;
     }
 
+    private void OnEraseCancel(object sender, RoutedEventArgs e) => HideErase();
+
     private async void OnEraseGo(object sender, RoutedEventArgs e)
     {
         var plan = erasePlan;
-        erasePlan = [];
-        EraseConfirm.Visibility = Visibility.Collapsed;
+        HideErase();
         if (plan.Count == 0)
         {
             return;
         }
 
         EraseCardButton.IsEnabled = false;
-        var (erased, failed) = await Task.Run(() => CardCleaner.Erase(plan, AppServices.Current.Journal));
-        EraseCardButton.Visibility = Visibility.Collapsed;
-        EraseCardButton.IsEnabled = true;
-        if (failed.Count == 0)
+        SourceCard.IsEnabled = false;
+        try
         {
-            DoneDetail.Text = DoneDetail.Text.Replace("La carte n'a pas été modifiée.", "La carte a été vidée.");
-            window.ShowToast(erased == 1 ? "1 vidéo effacée de la carte" : $"{erased} vidéos effacées de la carte", ToastKind.Success);
-        }
-        else
-        {
-            window.ShowToast($"{erased} effacée(s), {failed.Count} gardée(s) : {failed[0].Error}", ToastKind.Error);
-        }
+            var (erased, kept) = await Task.Run(() => CardCleaner.Erase(plan, AppServices.Current.Journal));
+            EraseCardButton.Visibility = Visibility.Collapsed;
+            if (erased > 0)
+            {
+                DoneDetail.Text = DoneDetail.Text.Replace("La carte n'a pas été modifiée.", "La carte a été vidée.");
+            }
 
-        scanSignature = "";
+            if (kept.Count == 0)
+            {
+                window.ShowToast(erased == 1 ? "1 vidéo effacée de la carte" : $"{erased} vidéos effacées de la carte", ToastKind.Success);
+            }
+            else
+            {
+                window.ShowToast($"{erased} effacée(s), {kept.Count} gardée(s) : {kept[0].Error}", ToastKind.Error);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            window.ShowToast("Effacement interrompu : " + ex.Message, ToastKind.Error);
+        }
+        finally
+        {
+            EraseCardButton.IsEnabled = true;
+            SourceCard.IsEnabled = true;
+            scanSignature = "";
+        }
     }
-
     private void PlayCheck()
     {
         var s = (ScaleTransform)DoneBadge.RenderTransform;
@@ -646,6 +687,11 @@ public partial class ImportPage : UserControl, IPage
 
     private void ShowPanel(FrameworkElement panel)
     {
+        if (panel != DonePanel)
+        {
+            HideErase(); // leaving the result: a plan made for that card must not survive
+        }
+
         foreach (var p in new FrameworkElement[] { PlanPanel, ProgressPanel, DonePanel })
         {
             p.Visibility = p == panel ? Visibility.Visible : Visibility.Collapsed;
