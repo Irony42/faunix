@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using Guettor.App.Infrastructure;
@@ -28,8 +29,11 @@ public partial class ExportDialog : UserControl
 
     private ExportRequest? request;
     private CancellationTokenSource? cancel;
+    private Task? run;
     private string? result;
     private bool running;
+    private bool finished;
+    private int generation;
 
     public ExportDialog()
     {
@@ -41,20 +45,40 @@ public partial class ExportDialog : UserControl
 
     public bool IsOpen => Visibility == Visibility.Visible;
 
+    public bool IsRunning => running;
+
+    /// <summary>Stops a running export and waits until ffmpeg is gone and the partial file deleted.</summary>
+    public async Task StopAsync()
+    {
+        cancel?.Cancel();
+        if (run is { } task)
+        {
+            try
+            {
+                await task;
+            }
+            catch (Exception)
+            {
+                // reported by the sheet itself
+            }
+        }
+    }
+
     private MainWindow? Main => Window.GetWindow(this) as MainWindow;
 
     public void Open(ExportRequest r)
     {
         request = r;
         result = null;
+        generation++;
         SetupPanel.Visibility = Visibility.Visible;
         RunPanel.Visibility = Visibility.Collapsed;
         SourceText.Text = Path.GetFileName(r.Source);
         PreviewImage.Source = r.Picture;
         WholeText.Text = r.Length is { } l ? $"Toute la vidéo ({Clock(l)})" : "Toute la vidéo";
         bool marked = r.MarkIn is not null || r.MarkOut is not null;
-        StartBox.Text = Clock(r.MarkIn ?? TimeSpan.Zero);
-        EndBox.Text = Clock(r.MarkOut ?? r.Length ?? TimeSpan.Zero);
+        StartBox.Text = MarkClock(r.MarkIn ?? TimeSpan.Zero);
+        EndBox.Text = MarkClock(r.MarkOut ?? r.Length ?? TimeSpan.Zero);
         (marked ? PartRadio : WholeRadio).IsChecked = true;
         AdjustCheck.Visibility = r.Adjust.IsNeutral ? Visibility.Collapsed : Visibility.Visible;
         AdjustCheck.Content = "Appliquer les réglages d'image (" + DescribeAdjust(r.Adjust) + ")";
@@ -64,7 +88,8 @@ public partial class ExportDialog : UserControl
         Opacity = 0;
         Anim.Fade(this, 1, 180);
         Anim.Enter(Card, 16, 360);
-        Focus();
+        // Take the focus from the page underneath (its search box, for instance).
+        Keyboard.Focus(this);
     }
 
     public void Close()
@@ -74,8 +99,14 @@ public partial class ExportDialog : UserControl
             return;
         }
 
+        int closing = generation;
         Anim.Fade(this, 0, 160, () =>
         {
+            if (closing != generation)
+            {
+                return; // reopened during the fade
+            }
+
             Visibility = Visibility.Collapsed;
             PreviewImage.Source = null;
         });
@@ -98,19 +129,31 @@ public partial class ExportDialog : UserControl
             return true;
         }
 
-        if (e.Key == Key.Enter && !running && SetupPanel.Visibility == Visibility.Visible && Keyboard.FocusedElement is not TextBox)
+        if (e.Key == Key.Enter && !running && SetupPanel.Visibility == Visibility.Visible
+            && Keyboard.FocusedElement is not (TextBox or ButtonBase))
         {
             OnExport(this, new RoutedEventArgs());
             return true;
         }
 
-        return true; // modal: nothing else reaches the page underneath
+        // Moving around the sheet, ticking boxes and Alt+F4 work as usual; the page underneath never sees
+        // a key, since the window stops routing them while the sheet is open.
+        return e.Key is not (Key.Tab or Key.Space or Key.Enter or Key.Left or Key.Right or Key.Up or Key.Down or Key.System);
     }
 
     // ---- Range ----------------------------------------------------------------------------------------
 
     private static string Clock(TimeSpan t) =>
         t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss", Fr) : t.ToString(@"m\:ss", Fr);
+
+    /// <summary>A mark keeps its tenths: I at 0:05.4 and O at 0:05.9 must not both read 0:05.</summary>
+    private static string MarkClock(TimeSpan t)
+    {
+        var tenths = TimeSpan.FromMilliseconds(Math.Round(t.TotalMilliseconds / 100) * 100);
+        return tenths.Milliseconds == 0
+            ? Clock(tenths)
+            : Clock(tenths) + "." + (tenths.Milliseconds / 100).ToString(CultureInfo.InvariantCulture);
+    }
 
     private static TimeSpan? ParseClock(string text)
     {
@@ -121,7 +164,8 @@ public partial class ExportDialog : UserControl
             return t;
         }
 
-        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double s) && s >= 0
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double s)
+            && double.IsFinite(s) && s >= 0 && s < 86_400
             ? TimeSpan.FromSeconds(s)
             : null;
     }
@@ -144,7 +188,7 @@ public partial class ExportDialog : UserControl
         var end = ParseClock(EndBox.Text);
         if (start is null || end is null)
         {
-            return (null, null, "Heures attendues au format 0:05.");
+            return (null, null, "Durées attendues, par exemple 0:05 ou 0:05.4.");
         }
 
         if (end <= start)
@@ -179,7 +223,7 @@ public partial class ExportDialog : UserControl
         TargetText.ToolTip = TargetText.Text;
         if (AppServices.Current.Exporter is null)
         {
-            RangeError.Text = "ffmpeg est introuvable : choisissez-le dans les réglages.";
+            RangeError.Text = "ffmpeg est introuvable : choisissez-le dans les réglages.";
             RangeError.Visibility = Visibility.Visible;
         }
     }
@@ -232,6 +276,15 @@ public partial class ExportDialog : UserControl
 
     private async void OnExport(object sender, RoutedEventArgs e)
     {
+        if (!running)
+        {
+            run = ExportAsync();
+            await run;
+        }
+    }
+
+    private async Task ExportAsync()
+    {
         if (request is null || running || AppServices.Current.Exporter is not { } exporter)
         {
             return;
@@ -253,6 +306,7 @@ public partial class ExportDialog : UserControl
             AdjustCheck.IsChecked == true && AdjustCheck.Visibility == Visibility.Visible ? request.Adjust : null);
 
         running = true;
+        finished = false;
         cancel = new CancellationTokenSource();
         SetupPanel.Visibility = Visibility.Collapsed;
         RunPanel.Visibility = Visibility.Visible;
@@ -265,6 +319,11 @@ public partial class ExportDialog : UserControl
         var clock = Stopwatch.StartNew();
         var progress = new Progress<double>(p =>
         {
+            if (finished)
+            {
+                return; // a late report must not overwrite the result
+            }
+
             SetProgress(p);
             string left = p > 0.03 ? $" · encore {Math.Max(1, (int)(clock.Elapsed.TotalSeconds * (1 - p) / p))} s" : "";
             RunPercent.Text = $"{p * 100:0} %{left}";
@@ -273,23 +332,27 @@ public partial class ExportDialog : UserControl
         try
         {
             result = await exporter.RunAsync(options, progress, cancel.Token);
+            finished = true;
             SetProgress(1);
             RunTitle.Text = "Vidéo exportée";
             RunDetail.Text = $"{Path.GetFileName(result)} · {SizeText(new FileInfo(result).Length)} · {clock.Elapsed.TotalSeconds:0} s";
             RunPercent.Text = "";
             RevealButton.Visibility = Visibility.Visible;
             RunButton.Content = "Fermer";
-            Main?.ShowToast("Exportée dans « " + AppServices.Current.Library.ExportName + " »");
+            Main?.ShowToast("Exportée dans « " + AppServices.Current.Library.ExportName + " »");
         }
         catch (OperationCanceledException)
         {
+            finished = true;
             RunTitle.Text = "Export arrêté";
-            RunDetail.Text = "Aucun fichier n'a été laissé.";
+            RunDetail.Text = "Aucun fichier partiel n'a été conservé.";
             RunPercent.Text = "";
             RunButton.Content = "Fermer";
         }
-        catch (Exception ex) when (ex is FfmpegException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            // Whatever went wrong, the sheet must leave the running state.
+            finished = true;
             RunTitle.Text = "L'export a échoué";
             RunDetail.Text = ex.Message;
             RunPercent.Text = "";
@@ -345,7 +408,7 @@ public partial class ExportDialog : UserControl
     {
         if (AppServices.Current.Ffmpeg is not { } ffmpeg)
         {
-            main.ShowToast("ffmpeg est introuvable : choisissez-le dans les réglages.", ToastKind.Error);
+            main.ShowToast("ffmpeg est introuvable : choisissez-le dans les réglages.", ToastKind.Error);
             return;
         }
 
@@ -361,12 +424,12 @@ public partial class ExportDialog : UserControl
             target = VideoName.FreePath(target);
             File.Move(part, target);
             AppServices.Current.Journal.Write("capture", r.Source, target);
-            main.ShowToast($"Image enregistrée : {Path.GetFileName(target)}", ToastKind.Success, "Afficher",
+            main.ShowToast($"Image enregistrée : {Path.GetFileName(target)}", ToastKind.Success, "Afficher",
                 () => Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{target}\"") { UseShellExecute = true }));
         }
-        catch (Exception ex) when (ex is FfmpegException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            main.ShowToast("Capture impossible : " + ex.Message, ToastKind.Error);
+            main.ShowToast("Capture impossible : " + ex.Message, ToastKind.Error);
         }
         finally
         {

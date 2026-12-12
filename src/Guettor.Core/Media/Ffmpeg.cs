@@ -232,10 +232,16 @@ public sealed class Ffmpeg(string executable)
             try
             {
                 process.Kill(entireProcessTree: true);
+                // Until it has exited it still holds the output file, which the caller then deletes.
+                await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
             }
             catch (InvalidOperationException)
             {
                 // already gone
+            }
+            catch (TimeoutException)
+            {
+                // left to Windows; the caller's cleanup may then leave the .part behind
             }
 
             throw;

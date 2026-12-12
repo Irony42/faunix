@@ -62,7 +62,7 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => Native.StyleWindow(new WindowInteropHelper(this).Handle, 0x00302B26, 0x000C0E0A);
         StateChanged += (_, _) => OnStateChanged();
         Loaded += (_, _) => OnLoaded();
-        Closing += (_, _) => sortPage.Shutdown();
+        Closing += OnClosing;
         PreviewKeyDown += OnPreviewKeyDown;
         // Keys go to the focused element: without one, none of the shortcuts would work.
         Activated += (_, _) => FocusPage();
@@ -71,6 +71,23 @@ public partial class MainWindow : Window
     }
 
     public SortPage Sorter => sortPage;
+
+    private bool stopping;
+
+    private async void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (Export.IsRunning && !stopping)
+        {
+            // Stop ffmpeg and delete its partial file first, then close for real.
+            e.Cancel = true;
+            stopping = true;
+            await Export.StopAsync();
+            Close();
+            return;
+        }
+
+        sortPage.Shutdown();
+    }
 
     private void OnLoaded()
     {
@@ -198,7 +215,8 @@ public partial class MainWindow : Window
     {
         if (Export.IsOpen)
         {
-            if (Keyboard.FocusedElement is not TextBox || e.Key is Key.Escape)
+            bool typing = Keyboard.FocusedElement is TextBox && Export.IsKeyboardFocusWithin;
+            if (!typing || e.Key is Key.Escape)
             {
                 e.Handled = Export.HandleKey(e);
             }
@@ -231,6 +249,12 @@ public partial class MainWindow : Window
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.E or Key.S
             && current is IVideoPage { ActivePlayer: { } player })
         {
+            if (e.IsRepeat)
+            {
+                e.Handled = true;
+                return;
+            }
+
             if (e.Key == Key.E)
             {
                 OpenExport(player);

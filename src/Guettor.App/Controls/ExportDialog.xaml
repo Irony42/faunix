@@ -1,7 +1,8 @@
 <UserControl x:Class="Guettor.App.Controls.ExportDialog"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:infra="clr-namespace:Guettor.App.Infrastructure">
+             xmlns:infra="clr-namespace:Guettor.App.Infrastructure"
+             Focusable="True" FocusVisualStyle="{x:Null}">
     <UserControl.Resources>
         <!-- A big selectable card for the quality choice -->
         <Style x:Key="QualityCard" TargetType="RadioButton">
