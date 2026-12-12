@@ -66,8 +66,19 @@ installer) dans `dist\Guettor` :
 .\dev\publish.ps1 -Ffmpeg 'C:\chemin\vers\ffmpeg.exe'
 ```
 
-Copier ensuite le dossier `dist\Guettor` où l'on veut et lancer `Guettor.exe`. Au premier lancement,
-choisir le dossier des vidéos et celui de la carte dans les réglages (roue dentée).
+Puis l'installer pour l'utilisateur courant, avec un raccourci dans le menu Démarrer :
+
+```powershell
+.\dev\install.ps1
+```
+
+Le script copie `dist\Guettor` dans `%LOCALAPPDATA%\Programs\Guettor`. Pour une mise à jour,
+fermer Guettor puis relancer le script. `.\dev\install.ps1 -Uninstall` retire le programme et le
+raccourci ; les réglages restent dans `%LOCALAPPDATA%\Guettor`. On peut aussi copier `dist\Guettor`
+où l'on veut et lancer `Guettor.exe`.
+
+Au premier lancement, choisir le dossier des vidéos et celui de la carte dans les réglages (roue
+dentée).
 
 ## Développer
 
