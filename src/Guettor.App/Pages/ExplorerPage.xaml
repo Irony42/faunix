@@ -1,0 +1,368 @@
+<UserControl x:Class="Guettor.App.Pages.ExplorerPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:infra="clr-namespace:Guettor.App.Infrastructure"
+             xmlns:controls="clr-namespace:Guettor.App.Controls"
+             Focusable="True" FocusVisualStyle="{x:Null}">
+    <UserControl.Resources>
+        <!-- Folder entry on the left -->
+        <Style x:Key="FolderItem" TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" CornerRadius="10" Padding="10,8" Background="Transparent">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverWash}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentFaint}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="FolderTemplate">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="Glyph" Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="14" Foreground="{StaticResource Muted}" Width="20"/>
+                <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="8,0,6,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding Count}" Foreground="{StaticResource Faint}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" VerticalAlignment="Center"/>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                    <Setter TargetName="Glyph" Property="Foreground" Value="{StaticResource Accent}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSeparatorAbove}" Value="True">
+                    <Setter Property="Margin" Value="0,10,0,0"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Video card in the grid -->
+        <Style x:Key="CardItem" TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+            <Setter Property="Margin" Value="0,0,12,14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
+                            <Grid.RenderTransform>
+                                <ScaleTransform/>
+                            </Grid.RenderTransform>
+                            <Border x:Name="Ring" CornerRadius="14" BorderThickness="2" BorderBrush="Transparent" Margin="-4"/>
+                            <ContentPresenter/>
+                            <Border x:Name="Check" Width="22" Height="22" CornerRadius="11" Background="{StaticResource Accent}" HorizontalAlignment="Left"
+                                    VerticalAlignment="Top" Margin="8" Opacity="0">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="11" Foreground="{StaticResource AccentInk}"/>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="#33FFFFFF"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.025" Duration="0:0:0.18"/>
+                                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.025" Duration="0:0:0.18"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.25"/>
+                                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.25"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="Check" Property="Opacity" Value="1"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="CardTemplate">
+            <StackPanel Width="{Binding DataContext.CardWidth, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                <infra:ClipBorder CornerRadius="10" Height="{Binding DataContext.CardHeight, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                    <infra:ClipBorder.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#1E2822" Offset="0"/>
+                            <GradientStop Color="#121814" Offset="1"/>
+                        </LinearGradientBrush>
+                    </infra:ClipBorder.Background>
+                    <Grid>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE714;" Foreground="#3A4840" FontSize="20"/>
+                        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <Border Background="#C0000000" CornerRadius="5" Padding="5,1" Margin="6" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                            <TextBlock Text="{Binding DurationText}" FontSize="10.5" Foreground="#E6FFFFFF" FontFamily="{StaticResource MonoFont}"/>
+                        </Border>
+                        <Border x:Name="FolderTag" Background="#C0101512" CornerRadius="5" Padding="6,1" Margin="6" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                Visibility="{Binding DataContext.FolderTagVisibility, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                            <TextBlock Text="{Binding FolderName}" FontSize="10.5" Foreground="{StaticResource Accent}"/>
+                        </Border>
+                    </Grid>
+                </infra:ClipBorder>
+                <StackPanel Orientation="Horizontal" Margin="2,7,0,0">
+                    <TextBlock x:Name="DayNight" Style="{StaticResource Icon}" FontSize="11" Text="&#xE706;" Foreground="{StaticResource Amber}" Margin="0,1,6,0"/>
+                    <TextBlock Text="{Binding TimeText}" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding ShortDateText}" Foreground="{StaticResource Muted}" Margin="8,0,0,0"/>
+                </StackPanel>
+                <TextBlock Text="{Binding FileName}" Foreground="{StaticResource Faint}" FontSize="11" Margin="2,1,0,0" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsNight}" Value="True">
+                    <Setter TargetName="DayNight" Property="Text" Value="&#xE708;"/>
+                    <Setter TargetName="DayNight" Property="Foreground" Value="#9FB4D8"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Repair row -->
+        <DataTemplate x:Key="RepairRow">
+            <Grid Margin="0,0,10,0" Height="44">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="56"/>
+                    <ColumnDefinition Width="170"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" VerticalAlignment="Center" Style="{StaticResource Switch}" Margin="0,0,4,0"/>
+                <Border Grid.Column="1" x:Name="Chip" CornerRadius="8" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{StaticResource AmberSoft}">
+                    <TextBlock x:Name="ChipText" Text="{Binding ReasonText}" FontSize="11.5" Foreground="{StaticResource Amber}"/>
+                </Border>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Folder}" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,0,10,0"/>
+                    <TextBlock Text="{Binding OldName}" Foreground="{StaticResource Faint}" FontFamily="{StaticResource MonoFont}" FontSize="12" TextDecorations="Strikethrough"/>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE72A;" FontSize="11" Foreground="{StaticResource Faint}" Margin="10,0"/>
+                    <TextBlock Text="{Binding NewName}" FontFamily="{StaticResource MonoFont}" FontSize="12" Foreground="{StaticResource Text}"/>
+                </StackPanel>
+                <Rectangle Grid.ColumnSpan="3" Height="1" VerticalAlignment="Bottom" Fill="{StaticResource GlassLine}"/>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="230"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="400"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Folders -->
+            <Border Style="{StaticResource Panel}" Padding="10,14,10,10">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Dossiers" FontFamily="{StaticResource DisplayFont}" FontSize="19" FontWeight="SemiBold" Margin="8,0,0,12"/>
+                    <Button DockPanel.Dock="Bottom" x:Name="RepairButton" Style="{StaticResource SoftButton}" Margin="0,10,0,0" HorizontalContentAlignment="Stretch"
+                            Click="OnOpenRepair" Visibility="Collapsed" ToolTip="Noms décalés d'un jour par l'ancien outil, ou sans date">
+                        <Grid>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8AC;" FontSize="13" Foreground="{StaticResource Amber}"/>
+                                <TextBlock Text="Réparer les noms" Margin="8,0,0,0"/>
+                            </StackPanel>
+                            <Border HorizontalAlignment="Right" Background="{StaticResource Amber}" CornerRadius="8" Padding="6,0" MinWidth="18">
+                                <TextBlock x:Name="RepairCount" FontSize="11" FontWeight="Bold" Foreground="#2A1A00" HorizontalAlignment="Center"/>
+                            </Border>
+                        </Grid>
+                    </Button>
+                    <ListBox x:Name="Folders" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource FolderItem}"
+                             ItemTemplate="{StaticResource FolderTemplate}" SelectionChanged="OnFolderSelected" Focusable="False"/>
+                </DockPanel>
+            </Border>
+
+            <!-- Grid -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid MaxWidth="320" HorizontalAlignment="Left" Width="320">
+                        <TextBox x:Name="Search" Padding="34,6,10,6" TextChanged="OnSearch" ToolTip="Nom ou date (ex. 2024-03, DSCF0005) · Ctrl+F"/>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="13" Foreground="{StaticResource Faint}" HorizontalAlignment="Left" Margin="12,0,0,0" IsHitTestVisible="False"/>
+                        <TextBlock x:Name="SearchHint" Text="Rechercher…" Foreground="{StaticResource Faint}" Margin="35,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                    </Grid>
+                    <Border Grid.Column="1" Background="#40000000" CornerRadius="9" Padding="3" VerticalAlignment="Center">
+                        <Grid x:Name="PeriodHost">
+                            <Border x:Name="PeriodPill" HorizontalAlignment="Left" CornerRadius="7" Background="{StaticResource AccentSoft}" Opacity="0"/>
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="PeriodAll" Content="Tout" Tag="0" Style="{StaticResource Chip}" GroupName="period" Checked="OnPeriod" IsChecked="True"/>
+                                <RadioButton Content="7 jours" Tag="7" Style="{StaticResource Chip}" GroupName="period" Checked="OnPeriod"/>
+                                <RadioButton Content="30 jours" Tag="30" Style="{StaticResource Chip}" GroupName="period" Checked="OnPeriod"/>
+                                <RadioButton Content="Un an" Tag="365" Style="{StaticResource Chip}" GroupName="period" Checked="OnPeriod"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <ListBox Grid.Row="1" x:Name="Grid" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource CardItem}"
+                         ItemTemplate="{StaticResource CardTemplate}" SelectionMode="Extended" SelectionChanged="OnGridSelection"
+                         MouseDoubleClick="OnGridDoubleClick" Focusable="True" FocusVisualStyle="{x:Null}" Padding="4,4,0,0"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                    <ListBox.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="2,6,0,12">
+                                        <TextBlock Text="{Binding Name}" FontFamily="{StaticResource DisplayFont}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
+                                        <TextBlock Text="{Binding ItemCount, StringFormat='  ·  {0}'}" Foreground="{StaticResource Faint}" FontSize="13" VerticalAlignment="Bottom" Margin="0,0,0,1"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ListBox.GroupStyle>
+                    <!-- The items inside each month wrap; the months themselves stack. -->
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+
+                <StackPanel Grid.Row="1" x:Name="GridEmpty" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="34" Foreground="{StaticResource Faint}"/>
+                    <TextBlock x:Name="GridEmptyText" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,12,0,0" HorizontalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Selection bar -->
+                <Border Grid.Row="2" x:Name="SelectionBar" Style="{StaticResource Panel}" Margin="0,10,0,0" Padding="16,8" Visibility="Collapsed">
+                    <Grid>
+                        <TextBlock x:Name="SelectionText" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="MoveButton" Style="{StaticResource SoftButton}" Padding="12,6" Click="OnMoveMenu">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8DE;" FontSize="13"/>
+                                    <TextBlock Text="Déplacer vers…" Margin="8,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource GhostButton}" Padding="12,6" Margin="6,0,0,0" Click="OnReveal" ToolTip="Afficher dans l'explorateur Windows">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE838;" FontSize="13" Foreground="{StaticResource Muted}"/>
+                                    <TextBlock Text="Dossier" Margin="8,0,0,0" Foreground="{StaticResource Muted}"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="ExportButton" Style="{StaticResource GhostButton}" Padding="12,6" Margin="6,0,0,0" Click="OnExport" ToolTip="Exporter en MP4 (Ctrl+E)">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE898;" FontSize="13" Foreground="{StaticResource Muted}"/>
+                                    <TextBlock Text="Exporter" Margin="8,0,0,0" Foreground="{StaticResource Muted}"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource DangerButton}" Padding="12,6" Margin="6,0,0,0" Click="OnTrash" ToolTip="À la corbeille, sans confirmation (Suppr, annulable)">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="13"/>
+                                    <TextBlock Text="Corbeille" Margin="8,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- Preview -->
+            <Border Grid.Column="4" Style="{StaticResource Panel}" Padding="14">
+                <Grid>
+                    <DockPanel x:Name="PreviewContent" Visibility="Collapsed">
+                        <StackPanel DockPanel.Dock="Bottom" Margin="4,14,4,0">
+                            <TextBlock x:Name="PreviewTime" Style="{StaticResource Title}" FontSize="24"/>
+                            <TextBlock x:Name="PreviewDate" Foreground="{StaticResource Muted}" FontSize="14" Margin="0,2,0,0"/>
+                            <Border x:Name="PreviewUnreliable" Background="{StaticResource AmberSoft}" CornerRadius="8" Padding="8,3" Margin="0,8,0,0"
+                                    HorizontalAlignment="Left" Visibility="Collapsed">
+                                <TextBlock x:Name="PreviewUnreliableText" Foreground="{StaticResource Amber}" FontSize="11.5"/>
+                            </Border>
+                            <Grid Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="82"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition/>
+                                    <RowDefinition/>
+                                    <RowDefinition/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="Dossier" Foreground="{StaticResource Faint}" Margin="0,3"/>
+                                <TextBlock Grid.Column="1" x:Name="PreviewFolder" Margin="0,3"/>
+                                <TextBlock Grid.Row="1" Text="Fichier" Foreground="{StaticResource Faint}" Margin="0,3"/>
+                                <TextBlock Grid.Row="1" Grid.Column="1" x:Name="PreviewName" FontFamily="{StaticResource MonoFont}" FontSize="12" Margin="0,3" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Row="2" Text="Durée" Foreground="{StaticResource Faint}" Margin="0,3"/>
+                                <TextBlock Grid.Row="2" Grid.Column="1" x:Name="PreviewSize" Margin="0,3"/>
+                            </Grid>
+                        </StackPanel>
+                        <controls:PlayerView x:Name="Player" Compact="True"/>
+                    </DockPanel>
+                    <StackPanel x:Name="PreviewEmpty" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE714;" FontSize="30" Foreground="{StaticResource Faint}"/>
+                        <TextBlock x:Name="PreviewEmptyText" Text="Choisissez une vidéo" Foreground="{StaticResource Muted}" Margin="0,10,0,0" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Name repair, over the page -->
+        <Grid x:Name="RepairLayer" Visibility="Collapsed">
+            <Border Background="#B0070A08" MouseLeftButtonDown="OnRepairBackdrop"/>
+            <Border x:Name="RepairCard" Style="{StaticResource Panel}" Background="#F4141B17" MaxWidth="980" Margin="40,30" Padding="28,24,18,20"
+                    CornerRadius="20" Effect="{StaticResource SoftShadow}" VerticalAlignment="Stretch">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,10,14">
+                        <Grid>
+                            <TextBlock Text="Réparer les noms" Style="{StaticResource Title}" FontSize="24"/>
+                            <Button HorizontalAlignment="Right" Style="{StaticResource IconButton}" Content="&#xE8BB;" Click="OnCloseRepair" ToolTip="Fermer (Échap)"/>
+                        </Grid>
+                        <TextBlock x:Name="RepairIntro" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,40,0" FontSize="13.5"/>
+                    </StackPanel>
+                    <Grid DockPanel.Dock="Bottom" Margin="0,14,10,0">
+                        <CheckBox x:Name="RepairAll" Style="{StaticResource Switch}" Content="Tout cocher" IsChecked="True" Click="OnRepairAll" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Style="{StaticResource SoftButton}" Content="Annuler" Click="OnCloseRepair" Padding="16,9"/>
+                            <Button x:Name="RepairApply" Style="{StaticResource PrimaryButton}" Margin="10,0,0,0" Click="OnApplyRepair">
+                                <TextBlock x:Name="RepairApplyText" Text="Renommer"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <ListBox x:Name="RepairList" Style="{StaticResource PlainList}" ItemTemplate="{StaticResource RepairRow}" Focusable="False"
+                                 VirtualizingPanel.IsVirtualizing="True" ScrollViewer.CanContentScroll="True">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Focusable" Value="False"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <ContentPresenter/>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                        </ListBox>
+                        <TextBlock x:Name="RepairLoading" Text="Lecture des dates de tournage…" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

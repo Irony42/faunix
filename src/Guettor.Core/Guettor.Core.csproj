@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Rules and file work with no UI: dates, names, import, sorting, ffmpeg. Fully testable. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Guettor.Core</RootNamespace>
+    <!-- LibraryImport (CardCleaner tells whether two paths reach the same file) generates unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Guettor.Core.Tests" />
+  </ItemGroup>
+
+</Project>
