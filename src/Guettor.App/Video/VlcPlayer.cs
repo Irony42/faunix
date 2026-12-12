@@ -129,7 +129,7 @@ public sealed partial class VlcPlayer : ObservableObject, IDisposable
     public void Open(string path, TimeSpan? start = null)
     {
         var old = media;
-        media = new Media(vlc!, new Uri(path));
+        media = new Media(vlc!, path, FromType.FromPath);
         media.AddOption(":input-repeat=65535");
         if (start is { } s && s > TimeSpan.Zero)
         {
@@ -143,6 +143,11 @@ public sealed partial class VlcPlayer : ObservableObject, IDisposable
         player.Play(media);
         player.SetRate((float)Rate);
         old?.Dispose();
+        // A frame of the previous video may still be waiting: it must not count as the new one's first.
+        lock (frameLock)
+        {
+            newFrame = false;
+        }
     }
 
     /// <summary>Stops and releases the file (needed before moving it).</summary>
@@ -151,6 +156,11 @@ public sealed partial class VlcPlayer : ObservableObject, IDisposable
         player.Stop();
         media?.Dispose();
         media = null;
+        lock (frameLock)
+        {
+            newFrame = false;
+        }
+
         Source = null;
         HasPicture = false;
         IsPlaying = false;

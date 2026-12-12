@@ -49,6 +49,7 @@ public partial class ImportPage : UserControl, IPage
     private TimeSpan offset;
     private bool clockEditing;
     private bool running;
+    private bool scanning;
     private CancellationTokenSource? cancel;
 
     public ImportPage(MainWindow window)
@@ -91,11 +92,31 @@ public partial class ImportPage : UserControl, IPage
     /// <summary>Lists the source when it appears or changes (cheap check first: names and sizes).</summary>
     private async Task ScanAsync(bool force)
     {
-        if (running || DonePanel.Visibility == Visibility.Visible)
+        if (running || scanning || DonePanel.Visibility == Visibility.Visible)
         {
             return;
         }
 
+        scanning = true;
+        try
+        {
+            await ScanCoreAsync(force);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The card was pulled out (or a file moved) while it was being read: look again next tick.
+            scanSignature = "";
+            basePlan = [];
+            ShowSource(present: false);
+        }
+        finally
+        {
+            scanning = false;
+        }
+    }
+
+    private async Task ScanCoreAsync(bool force)
+    {
         string source = Source;
         string signature = await Task.Run(() => Signature(source));
         if (!force && signature == scanSignature && source == scannedSource)

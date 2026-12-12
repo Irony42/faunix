@@ -28,6 +28,9 @@ public partial class SortPage : UserControl, IPage
     private FileSystemWatcher? watcher;
     private VideoItem? current;
     private CategoryTile? awaitingKeyFor;
+
+    // Files whose move is still waiting for VLC to let go: a reload must not list them again.
+    private readonly HashSet<string> moving = new(StringComparer.OrdinalIgnoreCase);
     private bool shown;
     private bool loaded;
 
@@ -104,19 +107,23 @@ public partial class SortPage : UserControl, IPage
         LoadCategories(library);
 
         var files = Directory.Exists(library.InboxPath) ? VideoLibrary.Videos(library.InboxPath) : [];
-        var wanted = files.Where(f => !Sorter.IsPendingTrash(f)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var wanted = files.Where(f => !Sorter.IsPendingTrash(f) && !moving.Contains(f)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var gone in queue.Where(i => !wanted.Contains(i.Path)).ToList())
         {
             queue.Remove(gone);
         }
 
         var known = queue.Select(i => i.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var added = new List<VideoItem>();
         foreach (string file in wanted.Where(f => !known.Contains(f)))
         {
-            Insert(new VideoItem(file));
+            var item = new VideoItem(file);
+            Insert(item);
+            added.Add(item);
         }
 
-        foreach (var item in queue)
+        // Only new files and files still being written need the (file-opening) completeness check.
+        foreach (var item in queue.Where(i => i.IsBusy || added.Contains(i)))
         {
             bool busy = !FileState.IsComplete(item.Path) && item != current;
             if (item.IsBusy && !busy)
@@ -125,6 +132,10 @@ public partial class SortPage : UserControl, IPage
             }
 
             item.IsBusy = busy;
+        }
+
+        foreach (var item in queue)
+        {
             _ = item.LoadThumbnailAsync();
         }
 
@@ -175,7 +186,8 @@ public partial class SortPage : UserControl, IPage
 
         watcher = new FileSystemWatcher(inbox)
         {
-            NotifyFilter = NotifyFilters.FileName | NotifyFilters.Size | NotifyFilters.LastWrite,
+            // LastWrite catches a file another program is still copying in, so it leaves "busy" when done.
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite,
             IncludeSubdirectories = false,
         };
         FileSystemEventHandler changed = (_, _) => Dispatcher.BeginInvoke(() =>
@@ -193,8 +205,18 @@ public partial class SortPage : UserControl, IPage
     private void LoadCategories(VideoLibrary library)
     {
         var categories = Directory.Exists(library.Root) ? library.Categories() : [];
-        var keys = ShortcutAssigner.Assign(categories, AppServices.Current.Settings.Shortcuts);
-        if (!SameKeys(keys, AppServices.Current.Settings.Shortcuts))
+        var saved = AppServices.Current.Settings.Shortcuts;
+        var keys = ShortcutAssigner.Assign(categories, saved);
+        // Folders that are missing right now (drive unplugged, folder renamed for a while) keep their key.
+        foreach (var (name, key) in saved)
+        {
+            if (!keys.ContainsKey(name) && !keys.ContainsValue(key.ToUpperInvariant()) && ShortcutAssigner.IsValidKey(key))
+            {
+                keys[name] = key.ToUpperInvariant();
+            }
+        }
+
+        if (Directory.Exists(library.Root) && !SameKeys(keys, saved))
         {
             AppServices.Current.SettingsChanged -= OnSettingsChanged;
             AppServices.Current.Update(s => s with { Shortcuts = keys });
@@ -364,6 +386,12 @@ public partial class SortPage : UserControl, IPage
             return false;
         }
 
+        // A held key must not file or trash one video after another.
+        if (e.IsRepeat && (KeyText(key) is not null || key is Key.Delete or Key.Back or Key.Space or Key.N))
+        {
+            return true;
+        }
+
         if (mods == ModifierKeys.Control && key == Key.Z)
         {
             Undo();
@@ -505,6 +533,7 @@ public partial class SortPage : UserControl, IPage
             });
         }
 
+        moving.Add(item.Path);
         try
         {
             string moved = await MoveWhenReleased(item.Path, tile.Path);
@@ -512,10 +541,15 @@ public partial class SortPage : UserControl, IPage
             LastAction.Text = $"« {Path.GetFileName(moved)} » → {tile.Name}";
             window.ShowToast($"Classée dans {tile.Name}", ToastKind.Success, "Annuler", Undo, "Ctrl+Z");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            moving.Remove(item.Path);
             Comeback(item);
             window.ShowToast($"Impossible de déplacer « {item.FileName} » : {ex.Message}", ToastKind.Error);
+        }
+        finally
+        {
+            moving.Remove(item.Path);
         }
 
         UpdateCounts();
@@ -691,9 +725,11 @@ public partial class SortPage : UserControl, IPage
         }
 
         e.Handled = true;
-        string name = NewFolderName.Text.Trim();
+        // Windows drops trailing dots and spaces: the folder must be found under the name it gets.
+        string name = NewFolderName.Text.Trim().TrimEnd('.', ' ');
         string? error = name.Length == 0 ? "Donnez un nom au dossier."
             : name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ? "Ce nom contient un caractère interdit (\\ / : * ? \" < > |)."
+            : IsDeviceName(name) ? "Windows réserve ce nom."
             : name.StartsWith('.') || name.Equals(Library.InboxName, StringComparison.OrdinalIgnoreCase)
                 || name.Equals(Library.ExportName, StringComparison.OrdinalIgnoreCase) ? "Ce nom est réservé."
             : null;
@@ -728,6 +764,13 @@ public partial class SortPage : UserControl, IPage
         {
             window.ShowToast($"Dossier « {name} » créé (touche {tile.Key}).");
         }
+    }
+
+    private static bool IsDeviceName(string name)
+    {
+        string stem = name.Split('.')[0].ToUpperInvariant();
+        return stem is "CON" or "PRN" or "AUX" or "NUL"
+            || stem.Length == 4 && (stem.StartsWith("COM") || stem.StartsWith("LPT")) && char.IsAsciiDigit(stem[3]);
     }
 
     private void OnChangeKey(object sender, RoutedEventArgs e)

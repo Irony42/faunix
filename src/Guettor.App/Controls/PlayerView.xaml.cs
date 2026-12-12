@@ -29,6 +29,7 @@ public partial class PlayerView : UserControl
         Player = new VlcPlayer();
         Player.PropertyChanged += OnPlayerChanged;
         Player.FirstFrame += OnFirstFrame;
+        Player.Failed += OnFailed;
         Player.Muted = AppServices.Current.Settings.Muted;
         Player.Rate = AppServices.Current.Settings.PlaybackRate is > 0 and <= 4 and var rate ? rate : 1;
         MuteToggle.IsChecked = !Player.Muted;
@@ -171,6 +172,15 @@ public partial class PlayerView : UserControl
             case nameof(VlcPlayer.Length):
                 UpdateTime();
                 break;
+        }
+    }
+
+    private void OnFailed(string? path)
+    {
+        ShowLoading(false);
+        if (Window.GetWindow(this) is MainWindow main)
+        {
+            main.ShowToast($"Impossible de lire « {System.IO.Path.GetFileName(path)} ».", ToastKind.Error);
         }
     }
 
