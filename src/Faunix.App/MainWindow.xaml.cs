@@ -86,6 +86,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        fullscreen?.Close();
         sortPage.Shutdown();
     }
 
@@ -268,10 +269,44 @@ public partial class MainWindow : Window
             return;
         }
 
+        // F11: full screen from any screen with a video (F too, when the page does not use it).
+        if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.F11 && current is IVideoPage { ActivePlayer: { } shown })
+        {
+            ToggleFullscreen(shown);
+            e.Handled = true;
+            return;
+        }
+
         if (current is IPage page && page.HandleKey(e))
         {
             e.Handled = true;
         }
+    }
+
+    private FullscreenWindow? fullscreen;
+
+    /// <summary>Shows <paramref name="player"/> over the whole screen, or brings it back.</summary>
+    public void ToggleFullscreen(PlayerView player)
+    {
+        if (fullscreen is not null)
+        {
+            fullscreen.Close();
+            return;
+        }
+
+        if (player.Player.Source is null)
+        {
+            return;
+        }
+
+        fullscreen = new FullscreenWindow(this, player);
+        fullscreen.Closed += (_, _) =>
+        {
+            fullscreen = null;
+            Activate();
+            FocusPage();
+        };
+        fullscreen.Show();
     }
 
     /// <summary>Opens the export sheet for what <paramref name="player"/> shows.</summary>

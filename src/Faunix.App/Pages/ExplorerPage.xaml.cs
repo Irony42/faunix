@@ -506,6 +506,7 @@ public partial class ExplorerPage : UserControl, IPage, IVideoPage, INotifyPrope
             case Key.M:
             case Key.I:
             case Key.O:
+            case Key.F:
                 return previewed is not null && Player.HandleKey(e);
             default:
                 return false;
