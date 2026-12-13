@@ -7,6 +7,8 @@ prise de vue (`AAAA-MM-JJ_DSCF0001.AVI`). Il les montre ensuite une par une : un
 part dans le dossier de l'animal, ou à la corbeille quand il n'y a rien dessus. Il sait aussi
 parcourir les dossiers, corriger les noms mal datés et exporter une vidéo, ou un passage, en MP4.
 
+![L'écran Trier : la vidéo en grand, la file « A trier » à gauche, les dossiers des animaux à droite](docs/screenshots/trier.png)
+
 Le plan de départ, avec les maquettes, est dans [docs/plan.html](docs/plan.html).
 
 ## La date de prise de vue
@@ -25,6 +27,8 @@ Seule une vidéo réenregistrée ailleurs (sans ce bloc de la caméra) prend sa 
 auront. Celles déjà copiées (même nom de caméra, même taille) sont écartées. Si l'horloge de la
 caméra paraît fausse, on donne la vraie date de la première vidéo : toutes les autres sont
 décalées d'autant.
+
+![L'écran Importer : la carte détectée et les vidéos qui vont arriver, avec leur nouveau nom](docs/screenshots/importer.png)
 
 **Trier** (Ctrl+2). Une vidéo à la fois, lancée tout de suite.
 
@@ -49,6 +53,14 @@ Les réglages d'image se remettent à zéro à chaque vidéo, sauf si l'épingle
 période. On sélectionne une ou plusieurs vidéos pour les déplacer, les exporter ou les mettre à la
 corbeille. « Réparer les noms » propose de renommer les vidéos datées de la veille par l'ancien
 outil et celles qui n'ont pas de date.
+
+![L'écran Explorer : les vidéos par mois, l'aperçu de la vidéo choisie à droite](docs/screenshots/explorer.png)
+
+**Exporter** (Ctrl+E, depuis Trier ou Explorer). La vidéo entière ou le passage marqué avec I et O,
+en 1080p pour garder ou en 720p pour envoyer. Si les réglages d'image ont été modifiés (luminosité, contraste,
+ombres), l'export peut les garder.
+
+![La fenêtre d'export en MP4](docs/screenshots/export.png)
 
 ## Ce que Faunix ne fait jamais
 
