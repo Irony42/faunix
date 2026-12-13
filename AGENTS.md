@@ -1,6 +1,6 @@
-# Guettor — agent guide
+# Faunix — agent guide
 
-Guettor is a Windows desktop app that sorts trail-camera videos. It imports the SD card into
+Faunix is a Windows desktop app that sorts trail-camera videos. It imports the SD card into
 `<root>\A trier`, names each file after the time it was filmed, plays the videos one by one and moves
 each to `<root>\<Animal>` (or to the recycle bin) with one key. It also browses the folders, repairs
 badly dated names and exports a video or a clip to MP4.
@@ -12,17 +12,17 @@ English; the README is in French. The original plan with mock-ups is `docs/plan.
 
 | Command | What it does |
 | --- | --- |
-| `dotnet build Guettor.slnx` | Builds everything (warnings are errors) |
-| `dotnet test Guettor.slnx` | All unit tests (xUnit). Must be green before any commit |
-| `$env:GUETTOR_LIBRARY='D:\Camera chasse'; dotnet test Guettor.slnx --filter RealLibraryTests` | Read-only check of the filming-time reader and the name repair on the real library |
-| `.\dev\publish.ps1 -Ffmpeg <path>` | Self-contained build in `dist\Guettor`, ffmpeg copied into `dist\Guettor\ffmpeg` |
-| `.\dev\install.ps1` (`-Uninstall`) | Mirrors `dist\Guettor` into `%LOCALAPPDATA%\Programs\Guettor` and adds the Start menu shortcut. Run it from the user's terminal: an agent's sandboxed shell may write `%LOCALAPPDATA%` to a private copy |
-| `$env:GUETTOR_DATA='D:\Guettor-test\data'` then run the app | Settings, journal and thumbnails in that folder instead of `%LOCALAPPDATA%\Guettor`: test on a copy of the library, never on the real one |
+| `dotnet build Faunix.slnx` | Builds everything (warnings are errors) |
+| `dotnet test Faunix.slnx` | All unit tests (xUnit). Must be green before any commit |
+| `$env:FAUNIX_LIBRARY='D:\Camera chasse'; dotnet test Faunix.slnx --filter RealLibraryTests` | Read-only check of the filming-time reader and the name repair on the real library |
+| `.\dev\publish.ps1 -Ffmpeg <path>` | Self-contained build in `dist\Faunix`, ffmpeg copied into `dist\Faunix\ffmpeg` |
+| `.\dev\install.ps1` (`-Uninstall`) | Mirrors `dist\Faunix` into `%LOCALAPPDATA%\Programs\Faunix` and adds the Start menu shortcut. Run it from the user's terminal: an agent's sandboxed shell may write `%LOCALAPPDATA%` to a private copy |
+| `$env:FAUNIX_DATA='D:\Faunix-test\data'` then run the app | Settings, journal and thumbnails in that folder instead of `%LOCALAPPDATA%\Faunix`: test on a copy of the library, never on the real one |
 
 ## Layout
 
 ```
-src/Guettor.Core/           No UI, net10.0, fully tested.
+src/Faunix.Core/           No UI, net10.0, fully tested.
   Media/AviHeader.cs        Filming time (Jeilin strd block), duration and size from the AVI header
   Media/ImageAdjust.cs      Brightness/contrast/gamma: VLC values and the same maths as an ffmpeg lutyuv
   Media/Ffmpeg.cs           Command lines (export, frame) and the process runner with -progress parsing
@@ -33,9 +33,9 @@ src/Guettor.Core/           No UI, net10.0, fully tested.
                             CardCleaner (erases card videos whose library copy has every byte equal)
   Library/                  VideoLibrary (root, inbox, export, categories = sub-folders), FileState
   Sorting/                  Sorter (move, deferred trash, undo), Journal (JSON lines)
-  Settings/                 GuettorSettings + SettingsStore (JSON), ShortcutAssigner (stable keys)
-tests/Guettor.Core.Tests/   xUnit; Fixtures/*.bin are real AVI headers (bytes before the frames only)
-src/Guettor.App/            WPF window (net10.0-windows), no logic worth testing apart from wiring.
+  Settings/                 FaunixSettings + SettingsStore (JSON), ShortcutAssigner (stable keys)
+tests/Faunix.Core.Tests/   xUnit; Fixtures/*.bin are real AVI headers (bytes before the frames only)
+src/Faunix.App/            WPF window (net10.0-windows), no logic worth testing apart from wiring.
   Infrastructure/           AppServices (one instance: settings, sorter, ffmpeg), Anim (easings, helpers)
   Video/VlcPlayer.cs        LibVLC through video callbacks into a WriteableBitmap (adjust filter works there)
   Controls/                 PlayerView (transport, picture settings, I/O marks), ExportDialog (sheet + capture)
@@ -70,4 +70,4 @@ src/Guettor.App/            WPF window (net10.0-windows), no logic worth testing
   DSCF0001 each time the card is emptied and its clock has been reset before.
 - The categories are the root's sub-folders, minus the inbox, the export folder and hidden/dot folders.
   The app writes nothing in the root besides the videos: settings, journal and thumbnails live in
-  `%LOCALAPPDATA%\Guettor`.
+  `%LOCALAPPDATA%\Faunix`.

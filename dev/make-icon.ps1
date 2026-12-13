@@ -1,9 +1,9 @@
-# Draws Guettor's icon (two eyes shining in the night under a crescent moon, on a dark green rounded
-# square) at every size Windows asks for and writes src\Guettor.App\Assets\guettor.ico (PNG entries).
+# Draws Faunix's icon (two eyes shining in the night under a crescent moon, on a dark green rounded
+# square) at every size Windows asks for and writes src\Faunix.App\Assets\faunix.ico (PNG entries).
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
-$out = Join-Path $PSScriptRoot '..\src\Guettor.App\Assets\guettor.ico'
+$out = Join-Path $PSScriptRoot '..\src\Faunix.App\Assets\faunix.ico'
 $sizes = 16, 20, 24, 32, 40, 48, 64, 128, 256
 
 function New-RoundRect([System.Drawing.RectangleF]$rect, [single]$radius) {
@@ -95,5 +95,5 @@ foreach ($img in $images) { $w.Write($img) }
 $w.Flush()
 [System.IO.File]::WriteAllBytes([System.IO.Path]::GetFullPath($out), $file.ToArray())
 # A PNG of the largest size, for the README and the window's brand mark.
-[System.IO.File]::WriteAllBytes([System.IO.Path]::GetFullPath((Join-Path (Split-Path $out) 'guettor-256.png')), $images[-1])
+[System.IO.File]::WriteAllBytes([System.IO.Path]::GetFullPath((Join-Path (Split-Path $out) 'faunix-256.png')), $images[-1])
 Write-Host "wrote $out ($($file.Length) bytes)"

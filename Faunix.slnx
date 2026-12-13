@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Faunix.App/Faunix.App.csproj" />
+    <Project Path="src/Faunix.Core/Faunix.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Faunix.Core.Tests/Faunix.Core.Tests.csproj" />
+  </Folder>
+</Solution>

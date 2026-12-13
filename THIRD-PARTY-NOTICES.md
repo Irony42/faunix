@@ -1,7 +1,7 @@
 # Third-party notices
 
-Guettor itself is under the [MIT licence](LICENSE). A published build (`dev\publish.ps1`, folder
-`dist\Guettor`) also ships the components below, each under its own licence.
+Faunix itself is under the [MIT licence](LICENSE). A published build (`dev\publish.ps1`, folder
+`dist\Faunix`) also ships the components below, each under its own licence.
 
 | Component | Version | Licence | Source |
 | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ Guettor itself is under the [MIT licence](LICENSE). A published build (`dev\publ
 | ffmpeg (`ffmpeg\ffmpeg.exe`, when the build includes it) | as copied | LGPL-2.1 or later, or GPL, depending on the build | https://ffmpeg.org |
 
 LGPL text: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html. The LibVLC and LibVLCSharp
-libraries are loose DLLs next to `Guettor.exe` and can be replaced by other builds of the same
+libraries are loose DLLs next to `Faunix.exe` and can be replaced by other builds of the same
 version.
 
 ffmpeg is not part of this repository: `dev\publish.ps1` copies the `ffmpeg.exe` it is given, or the
