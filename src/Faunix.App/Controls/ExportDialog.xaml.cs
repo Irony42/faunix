@@ -404,11 +404,12 @@ public partial class ExportDialog : UserControl
     }
 
     /// <summary>Saves the picture at the player's position as a JPEG in the export folder.</summary>
-    public static async Task Capture(MainWindow main, ExportRequest r, bool applyAdjust = true)
+    public static async Task Capture(MainWindow main, ExportRequest r, bool applyAdjust = true, Action<string>? echo = null)
     {
         if (AppServices.Current.Ffmpeg is not { } ffmpeg)
         {
             main.ShowToast("ffmpeg est introuvable : choisissez-le dans les réglages.", ToastKind.Error);
+            echo?.Invoke("ffmpeg introuvable");
             return;
         }
 
@@ -426,10 +427,12 @@ public partial class ExportDialog : UserControl
             AppServices.Current.Journal.Write("capture", r.Source, target);
             main.ShowToast($"Image enregistrée : {Path.GetFileName(target)}", ToastKind.Success, "Afficher",
                 () => Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{target}\"") { UseShellExecute = true }));
+            echo?.Invoke("Image enregistrée dans Export");
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             main.ShowToast("Capture impossible : " + ex.Message, ToastKind.Error);
+            echo?.Invoke("Capture impossible");
         }
         finally
         {

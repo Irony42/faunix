@@ -24,6 +24,38 @@ internal static partial class Native
         DwmSetWindowAttribute(hwnd, DwmwaCaptionColor, ref caption, sizeof(int));
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+        public int Size;
+        public int MonitorLeft, MonitorTop, MonitorRight, MonitorBottom;
+        public int WorkLeft, WorkTop, WorkRight, WorkBottom;
+        public uint Flags;
+    }
+
+    private const uint MonitorDefaultToNearest = 2;
+
+    [LibraryImport("user32.dll")]
+    private static partial nint MonitorFromWindow(nint hwnd, uint flags);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+
+    /// <summary>The bounds, in device pixels, of the screen that holds most of the window.</summary>
+    public static System.Windows.Int32Rect? MonitorOf(nint hwnd)
+    {
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        nint monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
+        if (monitor == 0 || !GetMonitorInfo(monitor, ref info))
+        {
+            return null;
+        }
+
+        return new System.Windows.Int32Rect(info.MonitorLeft, info.MonitorTop,
+            info.MonitorRight - info.MonitorLeft, info.MonitorBottom - info.MonitorTop);
+    }
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct ShFileOpStruct
     {

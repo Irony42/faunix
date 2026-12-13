@@ -52,14 +52,19 @@ public partial class PlayerView : UserControl
 
     public bool KeepAdjust => KeepToggle.IsChecked == true;
 
-    /// <summary>A narrow player (the explorer's preview): no frame-step buttons nor speed chips.</summary>
+    /// <summary>
+    /// A narrow player (the explorer's preview): no frame-step buttons, speed chips nor export button (the
+    /// explorer's selection bar exports), so the seek bar keeps room.
+    /// </summary>
     public bool Compact
     {
         get => StepButtons.Visibility != Visibility.Visible;
         set
         {
-            StepButtons.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
-            SpeedBox.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            var v = value ? Visibility.Collapsed : Visibility.Visible;
+            StepButtons.Visibility = v;
+            SpeedBox.Visibility = v;
+            ExportButton.Visibility = v;
         }
     }
 
@@ -146,13 +151,34 @@ public partial class PlayerView : UserControl
 
     private void OnFullscreenClick(object sender, RoutedEventArgs e) => Main?.ToggleFullscreen(this);
 
+    private bool swallowStageUp;
+
     private void OnStageDown(object sender, MouseButtonEventArgs e)
     {
         if (e.ClickCount == 2)
         {
+            // The first click already toggled play: undo it, and skip the second click's release.
+            TogglePlay();
+            swallowStageUp = true;
             Main?.ToggleFullscreen(this);
             e.Handled = true;
         }
+    }
+
+    /// <summary>Shows a short message on the picture (the main window's toasts are hidden in full screen).</summary>
+    public void Flash(string text) => ShowHud(text);
+
+    /// <summary>In full screen, shows the controls again and restarts the idle countdown.</summary>
+    public void WakeControls()
+    {
+        if (!IsFullscreen)
+        {
+            return;
+        }
+
+        ShowControls();
+        idleTimer.Stop();
+        idleTimer.Start();
     }
 
     /// <summary>Called by the full-screen window: square picture, floating controls that hide when idle.</summary>
@@ -179,9 +205,10 @@ public partial class PlayerView : UserControl
         StageShadow.Effect = on ? null : (System.Windows.Media.Effects.Effect)FindResource("SoftShadow");
         Grid.SetRow(Controls, on ? 0 : 1);
         Controls.VerticalAlignment = on ? VerticalAlignment.Bottom : VerticalAlignment.Stretch;
-        Controls.Margin = on ? new Thickness(48, 0, 48, 36) : new Thickness(0);
+        // Above the camera's burned-in strip (date, time, temperature) at the bottom of the picture.
+        Controls.Margin = on ? new Thickness(48, 0, 48, 84) : new Thickness(0);
         Controls.MaxWidth = on ? 1180 : double.PositiveInfinity;
-        Hud.Margin = new Thickness(0, 0, 0, on ? 150 : 26);
+        Hud.Margin = new Thickness(0, 0, 0, on ? 200 : 26);
         FullscreenButton.Content = on ? "" : "";
         FullscreenButton.ToolTip = on ? "Quitter le plein écran (Échap, F ou double-clic)" : "Plein écran (F, F11 ou double-clic sur la vidéo)";
         if (on)
@@ -224,7 +251,9 @@ public partial class PlayerView : UserControl
         controlsHidden = true;
         Controls.IsHitTestVisible = false;
         Controls.BeginAnimation(OpacityProperty, Anim.To(0, 420, Anim.Out));
+        // The stage sets its own hand cursor, which would win over the control's.
         Cursor = Cursors.None;
+        Stage.Cursor = Cursors.None;
     }
 
     private void ShowControls()
@@ -238,6 +267,7 @@ public partial class PlayerView : UserControl
         Controls.IsHitTestVisible = true;
         Controls.BeginAnimation(OpacityProperty, Anim.To(1, 180, Anim.Out));
         Cursor = null;
+        Stage.Cursor = Cursors.Hand;
     }
 
     public void Open(string path)
@@ -257,6 +287,12 @@ public partial class PlayerView : UserControl
 
     public void Close()
     {
+        // The video went away (moved, renamed, list reloaded): full screen would show nothing.
+        if (IsFullscreen)
+        {
+            Main?.ToggleFullscreen(this);
+        }
+
         Player.Close();
         Picture.Source = null;
         ShowLoading(false);
@@ -389,6 +425,11 @@ public partial class PlayerView : UserControl
     private void OnFailed(string? path)
     {
         ShowLoading(false);
+        if (IsFullscreen)
+        {
+            Main?.ToggleFullscreen(this);
+        }
+
         if (Main is { } main)
         {
             main.ShowToast($"Impossible de lire « {System.IO.Path.GetFileName(path)} ».", ToastKind.Error);
@@ -439,7 +480,16 @@ public partial class PlayerView : UserControl
 
     // ---- Transport ---------------------------------------------------------------------------------
 
-    private void OnStageClick(object sender, MouseButtonEventArgs e) => TogglePlay();
+    private void OnStageClick(object sender, MouseButtonEventArgs e)
+    {
+        if (swallowStageUp)
+        {
+            swallowStageUp = false;
+            return;
+        }
+
+        TogglePlay();
+    }
 
     private void OnPlay(object sender, RoutedEventArgs e) => TogglePlay();
 

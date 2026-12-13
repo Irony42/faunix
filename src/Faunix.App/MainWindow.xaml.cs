@@ -299,14 +299,31 @@ public partial class MainWindow : Window
             return;
         }
 
-        fullscreen = new FullscreenWindow(this, player);
-        fullscreen.Closed += (_, _) =>
+        var window = new FullscreenWindow(this, player);
+        window.Closed += (_, _) =>
         {
             fullscreen = null;
             Activate();
-            FocusPage();
+            // Ctrl+E leaves full screen then opens the export sheet: leave the focus to the sheet.
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                if (!Export.IsOpen)
+                {
+                    FocusPage();
+                }
+            });
         };
-        fullscreen.Show();
+
+        try
+        {
+            window.Show();
+            fullscreen = window;
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            window.Restore();
+            ShowToast("Impossible de passer en plein écran.", ToastKind.Error);
+        }
     }
 
     /// <summary>Opens the export sheet for what <paramref name="player"/> shows.</summary>

@@ -32,25 +32,37 @@ public sealed class FullscreenWindow : Window
         FontFamily = owner.FontFamily;
         FontSize = owner.FontSize;
         UseLayoutRounding = true;
-        // Open on the owner's screen, then fill it: a maximised window without a frame covers the taskbar.
+        // Open in the middle of the screen that shows the owner, then fill it: a maximised window without a
+        // frame covers the taskbar, on the screen it sits on.
         WindowStartupLocation = WindowStartupLocation.Manual;
-        var bounds = owner.WindowState == WindowState.Normal ? new Rect(owner.Left, owner.Top, owner.Width, owner.Height) : owner.RestoreBounds;
-        Left = bounds.Left + 40;
-        Top = bounds.Top + 40;
         Width = 640;
         Height = 360;
-        Opacity = 0;
+        var screen = Native.MonitorOf(new System.Windows.Interop.WindowInteropHelper(owner).Handle);
+        var toDip = PresentationSource.FromVisual(owner)?.CompositionTarget?.TransformFromDevice;
+        if (screen is { } s && toDip is { } m)
+        {
+            var center = m.Transform(new Point(s.X + s.Width / 2.0, s.Y + s.Height / 2.0));
+            Left = center.X - Width / 2;
+            Top = center.Y - Height / 2;
+        }
+        else
+        {
+            Left = owner.Left + 40;
+            Top = owner.Top + 40;
+        }
 
         home = player.Parent;
         homeIndex = home is Panel panel ? panel.Children.IndexOf(player) : -1;
         Detach();
-        Content = new Grid { Children = { player } };
+        // The window itself cannot fade without being layered: its content fades in from black instead.
+        var stage = new Grid { Children = { player }, Opacity = 0 };
+        Content = stage;
         player.SetFullscreen(true);
 
         SourceInitialized += (_, _) => WindowState = WindowState.Maximized;
         Loaded += (_, _) =>
         {
-            BeginAnimation(OpacityProperty, Anim.To(1, 220, Anim.Out, 0));
+            stage.BeginAnimation(OpacityProperty, Anim.To(1, 220, Anim.Out, 0));
             player.Focus();
             Keyboard.Focus(this);
         };
@@ -137,12 +149,18 @@ public sealed class FullscreenWindow : Window
             }
             else if (player.ExportRequest() is { } request)
             {
-                _ = ExportDialog.Capture(main, request);
+                // The main window's toast is hidden under full screen: echo the result on the picture.
+                _ = ExportDialog.Capture(main, request, echo: player.Flash);
             }
 
             return;
         }
 
         e.Handled = player.HandleKey(e);
+        if (e.Handled)
+        {
+            // A key that changed something brings the controls back, as a mouse move does.
+            player.WakeControls();
+        }
     }
 }
