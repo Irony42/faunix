@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-    Builds a self-contained Guettor in dist\Guettor, ready to copy anywhere (no .NET install needed).
+    Builds a self-contained Faunix in dist\Faunix, ready to copy anywhere (no .NET install needed).
 
 .DESCRIPTION
     - dotnet publish, Release, win-x64, self-contained.
-    - Copies ffmpeg.exe into dist\Guettor\ffmpeg\ (Guettor looks there first), when one is given or found.
+    - Copies ffmpeg.exe into dist\Faunix\ffmpeg\ (Faunix looks there first), when one is given or found.
     - Keeps only the win-x64 build of libvlc.
     - Runs the tests first unless -SkipTests.
 
@@ -18,16 +18,16 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$out = Join-Path $root 'dist\Guettor'
+$out = Join-Path $root 'dist\Faunix'
 
 if (-not $SkipTests) {
-    dotnet test (Join-Path $root 'Guettor.slnx') --nologo -v q
+    dotnet test (Join-Path $root 'Faunix.slnx') --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed: nothing published.' }
 }
 
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 
-dotnet publish (Join-Path $root 'src\Guettor.App\Guettor.App.csproj') `
+dotnet publish (Join-Path $root 'src\Faunix.App\Faunix.App.csproj') `
     -c Release -r win-x64 --self-contained true -o $out --nologo -v q `
     -p:DebugType=none -p:GenerateDocumentationFile=false
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }

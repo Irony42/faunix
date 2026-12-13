@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Guettor — plan de l'appli de tri des vidéos de la caméra de chasse</title>
+<title>Faunix — plan de l'appli de tri des vidéos de la caméra de chasse</title>
 <style>
   :root {
     --bg: #f4f2ec; --paper: #fffdf8; --ink: #23261f; --muted: #6b6f63; --line: #ddd8cb;
@@ -152,7 +152,7 @@
 <main>
 
 <header class="top">
-  <div class="kicker">Plan · nom&nbsp;: Guettor</div>
+  <div class="kicker">Plan · nom&nbsp;: Faunix</div>
   <h1>Une appli de bureau pour trier les vidéos de la caméra de chasse</h1>
   <p class="lead">Elle remplace le trio «&nbsp;copier dans <span class="mono">A trier</span> → Renamor → glisser chaque vidéo dans le bon dossier&nbsp;». On branche la carte, l'appli copie et renomme, puis montre les vidéos une par une&nbsp;: une touche, et la vidéo part dans le dossier de l'animal. Elle sait aussi exporter une vidéo (ou un passage) en MP4.</p>
   <div class="meta">12/12/2026 · d'après le contenu de <span class="mono">D:\Camera chasse</span> et de <span class="mono">C:\src\VideoFileRenamor</span></div>
@@ -222,7 +222,7 @@
 <!-- Mock 1: Tri -->
 <h3>3.1 Trier — l'écran principal</h3>
 <div class="mock">
-  <div class="titlebar"><div class="logo"></div><div class="t">Guettor — D:\Camera chasse</div><div class="wc"><i>—</i><i>▢</i><i>✕</i></div></div>
+  <div class="titlebar"><div class="logo"></div><div class="t">Faunix — D:\Camera chasse</div><div class="wc"><i>—</i><i>▢</i><i>✕</i></div></div>
   <div class="tabs"><div>Importer</div><div class="on">Trier <span class="cnt">22</span></div><div>Explorer</div><div style="margin-left:auto">⚙ Réglages</div></div>
   <div class="body" style="grid-template-columns: 250px 1fr 270px;">
     <div class="pane">
@@ -317,7 +317,7 @@
 <!-- Mock 2: Import -->
 <h3>3.2 Importer — copier et renommer</h3>
 <div class="mock">
-  <div class="titlebar"><div class="logo"></div><div class="t">Guettor — D:\Camera chasse</div><div class="wc"><i>—</i><i>▢</i><i>✕</i></div></div>
+  <div class="titlebar"><div class="logo"></div><div class="t">Faunix — D:\Camera chasse</div><div class="wc"><i>—</i><i>▢</i><i>✕</i></div></div>
   <div class="tabs"><div class="on">Importer</div><div>Trier <span class="cnt">0</span></div><div>Explorer</div><div style="margin-left:auto">⚙ Réglages</div></div>
   <div class="body" style="grid-template-columns: 1fr 330px; min-height: 430px;">
     <div class="center">
@@ -376,7 +376,7 @@
 <!-- Mock 3: Explorer -->
 <h3>3.3 Explorer — parcourir et re-classer</h3>
 <div class="mock">
-  <div class="titlebar"><div class="logo"></div><div class="t">Guettor — D:\Camera chasse\Renard</div><div class="wc"><i>—</i><i>▢</i><i>✕</i></div></div>
+  <div class="titlebar"><div class="logo"></div><div class="t">Faunix — D:\Camera chasse\Renard</div><div class="wc"><i>—</i><i>▢</i><i>✕</i></div></div>
   <div class="tabs"><div>Importer</div><div>Trier <span class="cnt">22</span></div><div class="on">Explorer</div><div style="margin-left:auto">⚙ Réglages</div></div>
   <div class="body" style="grid-template-columns: 200px 1fr; min-height: 470px;">
     <div class="pane tree">
@@ -470,7 +470,7 @@
   <tr><td>Vignettes, durée, export</td><td><b>FFmpeg</b> (<span class="mono">ffmpeg.exe</span>, <span class="mono">ffprobe.exe</span> livrés avec l'appli), appelé en processus</td><td>Déjà testé sur tes vidéos. Progression lue via <span class="mono">-progress pipe:1</span>. Pas de wrapper&nbsp;: les arguments sont construits par une classe testée.</td></tr>
   <tr><td>Date de tournage</td><td>Lecture directe de l'en-tête AVI (les 1&nbsp;000 premiers octets), en C# pur</td><td>Voir <a href="#date">section&nbsp;1</a>. Instantané, aucune dépendance. Testé sur des copies de vraies en-têtes (une de 2022, une d'heure d'été, le fichier sans bloc).</td></tr>
   <tr><td>Fichiers</td><td><span class="mono">File.Move</span> (instantané sur le même disque), corbeille via <span class="mono">Microsoft.VisualBasic.FileIO</span></td><td>Rien à installer, corbeille Windows standard.</td></tr>
-  <tr><td>Réglages et journal</td><td><span class="mono">%LOCALAPPDATA%\Guettor\</span> : <span class="mono">settings.json</span>, <span class="mono">journal.jsonl</span>, cache des vignettes</td><td>Rien n'est écrit dans <span class="mono">D:\Camera chasse</span> à part les vidéos elles-mêmes.</td></tr>
+  <tr><td>Réglages et journal</td><td><span class="mono">%LOCALAPPDATA%\Faunix\</span> : <span class="mono">settings.json</span>, <span class="mono">journal.jsonl</span>, cache des vignettes</td><td>Rien n'est écrit dans <span class="mono">D:\Camera chasse</span> à part les vidéos elles-mêmes.</td></tr>
   <tr><td>Tests</td><td><b>xUnit</b> sur dossiers temporaires</td><td>Règles de nommage, doublons, annulation, détection «&nbsp;déjà importé&nbsp;», arguments ffmpeg.</td></tr>
   <tr><td>Livraison</td><td><span class="mono">dotnet publish -r win-x64 --self-contained</span> → un dossier (~200&nbsp;Mo avec VLC et ffmpeg) + raccourci</td><td>Pas d'installeur ni de .NET à installer. Mise à jour = remplacer le dossier.</td></tr>
 </table>
@@ -483,15 +483,15 @@
 </ul>
 
 <h3>Découpage du code</h3>
-<pre>Guettor.sln
-├─ src/Guettor.Core/          sans interface, entièrement testable
+<pre>Faunix.sln
+├─ src/Faunix.Core/          sans interface, entièrement testable
 │   ├─ Naming/               règle AAAA-MM-JJ_Nom.ext, source de la date, décalage d'horloge, suffixe (2)
 │   ├─ Import/               scan de la carte, "déjà importé ?", copie .part → renommage, fichier stable ?
 │   ├─ Library/              catégories = sous-dossiers, comptes, surveillance (FileSystemWatcher)
 │   ├─ Sorting/              déplacer, corbeille, pile d'annulation, journal.jsonl
 │   └─ Media/                ffprobe (durée), vignettes + cache, export MP4 (arguments + progression)
-├─ src/Guettor.App/           WPF : Trier, Importer, Explorer, Export, Réglages
-└─ tests/Guettor.Core.Tests/  xUnit</pre>
+├─ src/Faunix.App/           WPF : Trier, Importer, Explorer, Export, Réglages
+└─ tests/Faunix.Core.Tests/  xUnit</pre>
 
 <h3>Commandes ffmpeg prévues</h3>
 <pre># vignette (0,07 s)
@@ -527,7 +527,7 @@ ffmpeg -i in.AVI -vf scale=-2:720 -c:v libx264 -crf 24 -pix_fmt yuv420p -c:a aac
   <li><b>Date dans le nom&nbsp;: réglé.</b> C'est la date de tournage, lue dans le bloc caméra (<a href="#date">section&nbsp;1</a>).<span class="def">Reste à remettre la caméra à l'heure&nbsp;; d'ici là, correction du décalage à l'import.</span></li>
   <li><b>Les vidéos sans rien (vent, herbe)&nbsp;:</b> corbeille, ou un dossier «&nbsp;Vide&nbsp;» qu'on purge de temps en temps&nbsp;?<span class="def">Je propose&nbsp;: corbeille Windows.</span></li>
   <li><b>Vider la carte après import&nbsp;:</b> on le propose dans l'appli, ou tu continues à le faire sur la caméra&nbsp;?<span class="def">Je propose&nbsp;: option décochée par défaut, avec confirmation.</span></li>
-  <li><b>Nom&nbsp;: réglé, Guettor.</b><span class="def">Dossier <span class="mono">C:\src\Guettor</span>, dépôt privé <span class="mono">Irony42/guettor</span> à créer par toi.</span></li>
+  <li><b>Nom&nbsp;: réglé, Faunix.</b><span class="def">Dossier <span class="mono">C:\src\Faunix</span>, dépôt privé <span class="mono">Irony42/faunix</span> à créer par toi.</span></li>
   <li><b>Validation&nbsp;:</b> comme pour Thermonitor, tu valides chaque lot sur ton PC avant fusion&nbsp;?<span class="def">Je propose&nbsp;: oui, avec captures d'écran à chaque PR.</span></li>
 </ol>
 

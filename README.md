@@ -1,8 +1,8 @@
-# Guettor
+# Faunix
 
 Application Windows pour trier les vidéos d'une caméra de chasse.
 
-On branche la carte SD, Guettor copie les vidéos dans `A trier` et les renomme avec leur date de
+On branche la carte SD, Faunix copie les vidéos dans `A trier` et les renomme avec leur date de
 prise de vue (`AAAA-MM-JJ_DSCF0001.AVI`). Il les montre ensuite une par une : une touche, et la vidéo
 part dans le dossier de l'animal, ou à la corbeille quand il n'y a rien dessus. Il sait aussi
 parcourir les dossiers, corriger les noms mal datés et exporter une vidéo, ou un passage, en MP4.
@@ -21,7 +21,7 @@ Seule une vidéo réenregistrée ailleurs (sans ce bloc de la caméra) prend sa 
 
 ## Les trois écrans
 
-**Importer** (Ctrl+1). Guettor surveille la carte et liste les nouvelles vidéos avec le nom qu'elles
+**Importer** (Ctrl+1). Faunix surveille la carte et liste les nouvelles vidéos avec le nom qu'elles
 auront. Celles déjà copiées (même nom de caméra, même taille) sont écartées. Si l'horloge de la
 caméra paraît fausse, on donne la vraie date de la première vidéo : toutes les autres sont
 décalées d'autant.
@@ -50,17 +50,17 @@ période. On sélectionne une ou plusieurs vidéos pour les déplacer, les expor
 corbeille. « Réparer les noms » propose de renommer les vidéos datées de la veille par l'ancien
 outil et celles qui n'ont pas de date.
 
-## Ce que Guettor ne fait jamais
+## Ce que Faunix ne fait jamais
 
 - Écraser un fichier : un nom déjà pris devient `nom (2).ext`.
 - Supprimer pour de bon : la corbeille de Windows, et Ctrl+Z tant que l'application est ouverte.
 - Écrire autre chose que les vidéos dans le dossier des caméras. Réglages, journal et miniatures sont
-  dans `%LOCALAPPDATA%\Guettor`.
+  dans `%LOCALAPPDATA%\Faunix`.
 
 ## Installer
 
 Il faut ffmpeg pour les miniatures et l'export. Pour construire une version autonome (sans .NET à
-installer) dans `dist\Guettor` :
+installer) dans `dist\Faunix` :
 
 ```powershell
 .\dev\publish.ps1 -Ffmpeg 'C:\chemin\vers\ffmpeg.exe'
@@ -72,10 +72,12 @@ Puis l'installer pour l'utilisateur courant, avec un raccourci dans le menu Dém
 .\dev\install.ps1
 ```
 
-Le script copie `dist\Guettor` dans `%LOCALAPPDATA%\Programs\Guettor`. Pour une mise à jour,
-fermer Guettor puis relancer le script. `.\dev\install.ps1 -Uninstall` retire le programme et le
-raccourci ; les réglages restent dans `%LOCALAPPDATA%\Guettor`. On peut aussi copier `dist\Guettor`
-où l'on veut et lancer `Guettor.exe`.
+Le script copie `dist\Faunix` dans `%LOCALAPPDATA%\Programs\Faunix`. Pour une mise à jour,
+fermer Faunix puis relancer le script. `.\dev\install.ps1 -Uninstall` retire le programme et le
+raccourci ; les réglages restent dans `%LOCALAPPDATA%\Faunix`. Faunix s'appelait Guettor jusqu'au
+13/12/2026 : au premier lancement il reprend les réglages de `%LOCALAPPDATA%\Guettor`, et le script
+retire l'ancienne installation et son raccourci. On peut aussi copier `dist\Faunix`
+où l'on veut et lancer `Faunix.exe`.
 
 Au premier lancement, choisir le dossier des vidéos et celui de la carte dans les réglages (roue
 dentée).
@@ -85,17 +87,17 @@ dentée).
 .NET 10, WPF, LibVLCSharp. Voir [AGENTS.md](AGENTS.md).
 
 ```powershell
-dotnet build Guettor.slnx
-dotnet test Guettor.slnx
+dotnet build Faunix.slnx
+dotnet test Faunix.slnx
 ```
 
-`GUETTOR_DATA` remplace le dossier des réglages, pour tester sur une copie de la bibliothèque.
+`FAUNIX_DATA` remplace le dossier des réglages, pour tester sur une copie de la bibliothèque.
 
 ## Licence
 
 [MIT](LICENSE). La lecture vidéo passe par [LibVLCSharp](https://github.com/videolan/libvlcsharp) et
 LibVLC (LGPL-2.1 ou ultérieure), l'interface par CommunityToolkit.Mvvm (MIT), tous récupérés par
 NuGet. ffmpeg n'est pas dans le dépôt : `dev\publish.ps1` copie celui qu'on lui indique dans
-`dist\Guettor`, et une version publiée qui l'inclut suit aussi sa licence (LGPL ou GPL selon la
+`dist\Faunix`, et une version publiée qui l'inclut suit aussi sa licence (LGPL ou GPL selon la
 version de ffmpeg). Le détail est dans [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), copié avec
 la licence dans chaque version publiée.
