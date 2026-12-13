@@ -86,6 +86,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        fullscreen?.Close();
         sortPage.Shutdown();
     }
 
@@ -268,9 +269,60 @@ public partial class MainWindow : Window
             return;
         }
 
+        // F11: full screen from any screen with a video (F too, when the page does not use it).
+        if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.F11 && current is IVideoPage { ActivePlayer: { } shown })
+        {
+            ToggleFullscreen(shown);
+            e.Handled = true;
+            return;
+        }
+
         if (current is IPage page && page.HandleKey(e))
         {
             e.Handled = true;
+        }
+    }
+
+    private FullscreenWindow? fullscreen;
+
+    /// <summary>Shows <paramref name="player"/> over the whole screen, or brings it back.</summary>
+    public void ToggleFullscreen(PlayerView player)
+    {
+        if (fullscreen is not null)
+        {
+            fullscreen.Close();
+            return;
+        }
+
+        if (player.Player.Source is null)
+        {
+            return;
+        }
+
+        var window = new FullscreenWindow(this, player);
+        window.Closed += (_, _) =>
+        {
+            fullscreen = null;
+            Activate();
+            // Ctrl+E leaves full screen then opens the export sheet: leave the focus to the sheet.
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                if (!Export.IsOpen)
+                {
+                    FocusPage();
+                }
+            });
+        };
+
+        try
+        {
+            window.Show();
+            fullscreen = window;
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            window.Restore();
+            ShowToast("Impossible de passer en plein écran.", ToastKind.Error);
         }
     }
 

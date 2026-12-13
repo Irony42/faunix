@@ -6,12 +6,11 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <!-- Stage: the outer border carries the shadow, the inner one clips to the rounded corners. -->
         <Border x:Name="StageShadow" CornerRadius="18" Background="#050706" Effect="{StaticResource SoftShadow}">
-            <infra:ClipBorder x:Name="Stage" CornerRadius="18" Background="#050706" MouseLeftButtonUp="OnStageClick" Cursor="Hand">
+            <infra:ClipBorder x:Name="Stage" CornerRadius="18" Background="#050706" MouseLeftButtonUp="OnStageClick" MouseLeftButtonDown="OnStageDown" Cursor="Hand">
                 <Grid>
                     <Image x:Name="Picture" Stretch="Uniform" RenderOptions.BitmapScalingMode="Linear" RenderTransformOrigin="0.5,0.5">
                         <Image.RenderTransform>
@@ -69,14 +68,16 @@
             </infra:ClipBorder>
         </Border>
 
-        <!-- Transport -->
-        <Border Grid.Row="1" Style="{StaticResource Panel}" Margin="0,12,0,0" Padding="10,8">
+        <!-- Transport and picture settings; in full screen they float over the picture and hide when idle. -->
+        <StackPanel Grid.Row="1" x:Name="Controls">
+        <Border x:Name="Transport" Style="{StaticResource Panel}" Margin="0,12,0,0" Padding="10,8">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
@@ -142,11 +143,13 @@
                               Click="OnAdjustToggle" ToolTip="Luminosité et contraste"/>
                 <Button Grid.Column="7" x:Name="ExportButton" Style="{StaticResource IconButton}" Content="&#xE898;" Margin="2,0,0,0"
                         Click="OnExportClick" ToolTip="Exporter en MP4 (Ctrl+E) · I / O : début et fin du passage"/>
+                <Button Grid.Column="8" x:Name="FullscreenButton" Style="{StaticResource IconButton}" Content="&#xE740;" Margin="2,0,0,0"
+                        Click="OnFullscreenClick" ToolTip="Plein écran (F, F11 ou double-clic sur la vidéo)"/>
             </Grid>
         </Border>
 
         <!-- Picture settings, folded by default -->
-        <Border Grid.Row="2" x:Name="AdjustStrip" Style="{StaticResource Panel}" Margin="0,8,0,0" Padding="16,10" Visibility="Collapsed" Opacity="0">
+        <Border x:Name="AdjustStrip" Style="{StaticResource Panel}" Margin="0,8,0,0" Padding="16,10" Visibility="Collapsed" Opacity="0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -208,5 +211,6 @@
                 </StackPanel>
             </Grid>
         </Border>
+        </StackPanel>
     </Grid>
 </UserControl>
